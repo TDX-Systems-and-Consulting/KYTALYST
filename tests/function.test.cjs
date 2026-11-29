@@ -45,7 +45,8 @@ const realFetch = global.fetch;
 let providerCalls = 0;
 global.fetch = async (url, opts) => {
   const u = String(url);
-  if (u.includes('api.rentcast.io/v1/listings')) { providerCalls++; return new Response(JSON.stringify([{ price: 150000, status: 'Active', squareFootage: 1500, bedrooms: 3, bathrooms: 2, description: 'as-is' }]), { status: 200 }); }
+  if (u.includes('api.rentcast.io/v1/listings')) { providerCalls++; return new Response(JSON.stringify([{ price: 150000, status: 'Active', squareFootage: 1500, bedrooms: 3, bathrooms: 2, description: 'as-is', mlsNumber: 'M-1', listingAgent: { name: 'Pat Agent', phone: '2705550101' }, listingOffice: { name: 'Example Realty' } }]), { status: 200 }); }
+  if (u.includes('api.rentcast.io/v1/properties')) { providerCalls++; return new Response(JSON.stringify([{ lastSaleDate: '2019-05-02T00:00:00Z', lastSalePrice: 140000, owner: { names: ['Owner Example'], type: 'Individual' }, history: { '2019-05-02': { event: 'Sale', date: '2019-05-02T00:00:00Z', price: 140000 } } }]), { status: 200 }); }
   if (u.includes('api.rentcast.io/v1/avm')) { providerCalls++; return new Response(JSON.stringify({ price: 260000, comparables: [] }), { status: 200 }); }
   if (u.includes('api.anthropic.com')) { providerCalls++; return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"distress_detected":true,"distress_signals":["as-is"],"rehab_tier":"light","confidence":"high"}' }] }), { status: 200 }); }
   return realFetch(url, opts);
@@ -115,6 +116,12 @@ test('signed-in scan works and the daily cap stops the third scan', async () => 
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(first.body.listPrice, 150000);
   assert.deepEqual(first.body.distressSignals, ['as-is']);
+  assert.equal(first.body.priceSource, 'listing');
+  assert.deepEqual(first.body.owner.names, ['Owner Example']);
+  assert.deepEqual(first.body.lastSale, { date: '2019-05-02', price: 140000 });
+  assert.equal(first.body.listingInfo.agentName, 'Pat Agent');
+  assert.equal(first.body.listingInfo.mlsNumber, 'M-1');
+  assert.equal(first.body.agentPhone, '2705550101');
   assert.equal((await call({ token })).status, 200);
   const calls = providerCalls;
   const third = await call({ token });

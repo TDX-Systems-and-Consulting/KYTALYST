@@ -17,7 +17,11 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   res.end(fs.readFileSync(file));
 });
-const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, listingStatus: 'Active', rehabTier: 'heavy',
+const fixture = { priceSource: 'lastSale', lastSale: { date: '2026-07-18', price: 160000 },
+  saleHistory: [{ date: '2026-07-18', price: 160000 }, { date: '2019-05-02', price: 121000 }],
+  owner: { names: ['Ron Example', 'Jane Example'], type: 'Individual', mailingAddress: '9 Mail St, Owensboro, KY 42303', occupied: true },
+  listingInfo: { status: 'Inactive', agentName: 'Pat Agent', agentPhone: '2705550101', agentEmail: 'pat@example.com', officeName: 'Example Realty', officePhone: '2705550199', mlsNumber: '123456', mlsName: 'Owensboro MLS', listedDate: '2026-05-01', removedDate: '2026-07-01', daysOnMarket: 61, listPrice: 164900 },
+  listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, listingStatus: 'Active', rehabTier: 'heavy',
   distressSignals: ['as-is'], comps: [250000, 255000, 260000].map((price, i) => ({ addr: (125 + i * 2) + ' Test St', price, beds: 3, baths: 2, sqft: 1657 })) };
 
 (async () => {
@@ -76,6 +80,19 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     assert.equal(await page.locator('#authDialog').isVisible(), false);
     assert.equal(scans.length, 1);
     assert.match(scans[0], /^Bearer fake-token-/);
+    // Owner, sale history and listing agent
+    assert.match(await text('#statusLine'), /recorded sale \$160,000 on Jul 18, 2026/);
+    assert.match(await text('.metrics-grid'), /Last sold price/i);
+    assert.equal(await text('#ownerNames'), 'Ron Example\nJane Example');
+    assert.match(await text('#ownerSection'), /Owner-occupied/);
+    assert.match(await text('#ownerSection'), /Mailing: 9 Mail St/);
+    assert.equal(await page.locator('#saleHistory tbody tr').count(), 2);
+    assert.match(await text('#agentSection'), /Last listing agent/i);
+    assert.match(await text('#agentSection'), /\(270\) 555-0101 · pat@example\.com/);
+    assert.match(await text('#agentSection'), /MLS #123456 · Owensboro MLS/);
+    assert.equal(await page.locator('#agentSection a[href="tel:2705550101"]').count(), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'owner/agent sections fit on mobile');
+    if (shots) { await page.locator('#ownerSection').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, 'owner-agent-mobile.png'), fullPage: true }); }
     await page.getByRole('link', { name: 'My deals' }).waitFor();
 
     await page.locator('#hipshotInput').fill('30000');
@@ -86,6 +103,7 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     await page.getByRole('button', { name: 'Update analysis inputs', exact: true }).click();
     await page.waitForFunction(() => document.getElementById('dealSaveStatus').textContent === 'Saved to My deals');
     assert.equal(await text('#projectedProfit'), '$20,830');
+    assert.match(await text('.metrics-grid'), /Last sold price/i, 'unchanged price keeps its source label');
 
     // PDF export: the button prints; the print layout is a clean one-page-style sheet.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });

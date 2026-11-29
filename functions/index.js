@@ -106,6 +106,65 @@ function estimateRehab(sqft, yearBuilt, rehabTier) {
 }
 
 // Filter and score comps for similarity to subject property
+// --- Owner, sale history and listing-agent details ---------------------------
+const isoDay = d => (d ? String(d).slice(0, 10) : null);
+function cleanPhone(p) {
+  const digits = String(p || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits[0] === '1') return digits.slice(1);
+  return digits.length === 10 ? digits : (p ? String(p) : null);
+}
+/** Owner + recorded sales from a RentCast property record (county records). */
+function ownerAndSales(record) {
+  if (!record) return { owner: null, lastSale: null, saleHistory: [] };
+  const o = record.owner || {};
+  const names = Array.isArray(o.names) ? o.names.filter(Boolean) : [];
+  const owner = names.length || o.type ? {
+    names,
+    type: o.type || null,
+    mailingAddress: o.mailingAddress?.formattedAddress || null,
+    occupied: typeof record.ownerOccupied === 'boolean' ? record.ownerOccupied : null
+  } : null;
+  const saleHistory = Object.values(record.history || {})
+    .filter(h => h && /sale/i.test(h.event || '') && Number(h.price) > 0)
+    .map(h => ({ date: isoDay(h.date), price: Number(h.price) }))
+    .filter(h => h.date)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 8);
+  let lastSale = record.lastSalePrice > 0 && record.lastSaleDate
+    ? { date: isoDay(record.lastSaleDate), price: Number(record.lastSalePrice) } : null;
+  if (!lastSale && saleHistory.length) lastSale = saleHistory[0];
+  if (lastSale && !saleHistory.some(h => h.date === lastSale.date)) saleHistory.unshift(lastSale);
+  return { owner, lastSale, saleHistory };
+}
+/** Listing agent, office and MLS details from a RentCast sale listing. */
+function listingInfo(listing) {
+  if (!listing) return null;
+  const a = listing.listingAgent || {};
+  const f = listing.listingOffice || {};
+  const info = {
+    status: listing.status || null,
+    agentName: a.name || null, agentPhone: cleanPhone(a.phone), agentEmail: a.email || null, agentWebsite: a.website || null,
+    officeName: f.name || null, officePhone: cleanPhone(f.phone), officeEmail: f.email || null,
+    mlsName: listing.mlsName || null, mlsNumber: listing.mlsNumber || null,
+    listedDate: isoDay(listing.listedDate), removedDate: isoDay(listing.removedDate),
+    daysOnMarket: Number.isFinite(listing.daysOnMarket) ? listing.daysOnMarket : null,
+    listPrice: Number(listing.price) || null
+  };
+  return Object.values(info).some(v => v !== null) ? info : null;
+}
+/**
+ * Which price to start the analysis from: an active listing's asking price; for an
+ * inactive listing, a recorded sale on or after the listing date (it sold); otherwise
+ * the old asking price, labeled as such.
+ */
+function startingPrice(listing, lastSale) {
+  const active = listing && String(listing.status || 'Active').toLowerCase() === 'active';
+  if (active) return { price: Number(listing.price) || 0, source: 'listing' };
+  const listed = isoDay(listing?.listedDate);
+  if (lastSale && (!listing || !listed || lastSale.date >= listed)) return { price: lastSale.price, source: 'lastSale' };
+  return { price: Number(listing?.price) || 0, source: listing ? 'inactiveListing' : 'none' };
+}
+
 function filterComps(comparables, subjectSqft, subjectBeds, subjectBaths) {
   if (!comparables || comparables.length === 0) return [];
 
@@ -230,19 +289,28 @@ http('kytalystScan', async (req, res) => {
       if (!listing) listingNotFound = true;
     }
 
-    // --- AVM / comps — always run regardless of listing status ---
-    const avmRes = await fetch(
-      `https://api.rentcast.io/v1/avm/value?address=${encodedAddr}`,
-      { headers: rentcastHeaders }
-    );
+    // --- AVM / comps (always) and the county property record (owner + sales), in parallel ---
+    const [avmRes, recordRes] = await Promise.all([
+      fetch(`https://api.rentcast.io/v1/avm/value?address=${encodedAddr}`, { headers: rentcastHeaders }),
+      fetch(`https://api.rentcast.io/v1/properties?address=${encodedAddr}&limit=1`, { headers: rentcastHeaders })
+        .catch(() => null)
+    ]);
     if (!avmRes.ok) throw new Error(`RentCast AVM ${avmRes.status}`);
     const avmData = await avmRes.json();
+    let record = null;
+    if (recordRes && recordRes.ok) {
+      try { const r = await recordRes.json(); record = Array.isArray(r) ? r[0] : r; } catch (_) {}
+    } else if (recordRes && recordRes.status !== 404) {
+      console.warn('RentCast property record', recordRes.status);
+    }
+    const { owner, lastSale, saleHistory } = ownerAndSales(record);
+    const start = startingPrice(listing, lastSale);
 
     const sqft = listing?.squareFootage || avmData?.squareFootage || 1500;
     const yearBuilt = listing?.yearBuilt || avmData?.yearBuilt || null;
     const beds = listing?.bedrooms || avmData?.bedrooms || null;
     const baths = listing?.bathrooms || avmData?.bathrooms || null;
-    const listPrice = listing?.price || 0;
+    const listPrice = listingNotFound ? 0 : start.price;
     const arv = avmData.price || 0;
 
     // Filter comps by similarity — beds, baths, sqft, price outlier removal
@@ -284,6 +352,15 @@ http('kytalystScan', async (req, res) => {
       arv,
       listingNotFound,
       listingStatus: listingNotFound ? 'Not Actively Listed' : (listing?.status || 'Active'),
+      priceSource: listingNotFound ? 'none' : start.source,
+      owner,
+      lastSale,
+      saleHistory,
+      listingInfo: listingInfo(listing),
+      agentName: listing?.listingAgent?.name || null,
+      officeName: listing?.listingOffice?.name || null,
+      agentPhone: cleanPhone(listing?.listingAgent?.phone),
+      agentEmail: listing?.listingAgent?.email || null,
       distressSignals: distress.distress_signals || [],
       rehabTier: distress.rehab_tier || 'none',
       rehab,
@@ -299,3 +376,6 @@ http('kytalystScan', async (req, res) => {
     res.status(500).json({ error: 'The property service is unavailable. Try again shortly.' });
   }
 });
+
+// Exposed for unit tests only.
+module.exports._test = { ownerAndSales, listingInfo, startingPrice, cleanPhone };

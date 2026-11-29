@@ -111,3 +111,20 @@ main{max-width:1240px;margin:auto;padding:0 40px}.intro{display:grid;grid-templa
   .cash-strip{margin-top:8px}.cash-strip>div{padding:6px 10px}.cash-strip strong{font-size:14px}
   .signals-section,.comps-section{margin-top:8px;padding:10px 0}.comps-grid{grid-template-columns:repeat(3,1fr)!important}
 }
+/* owner & sale history, listing agent */
+.owner-section,.agent-section{margin-top:18px}
+.owner-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.owner-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+.owner-card .lbl{display:block;font-size:10px;color:var(--muted);margin-bottom:8px;letter-spacing:.4px}
+.owner-card strong{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.owner-card strong small{font-size:12px;font-weight:450;color:var(--muted);margin-left:6px}
+.owner-card p{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.owner-mail{overflow-wrap:anywhere}
+.sale-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px;font-variant-numeric:tabular-nums}
+.sale-table th{text-align:left;font-size:10px;font-weight:500;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.sale-table td{padding:9px 10px;border-bottom:1px solid var(--line)}
+.sale-table td:last-child,.sale-table th:last-child{text-align:right}
+.agent-section .agent-card{margin-top:14px}
+.agent-details{min-width:0}.agent-contact{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.agent-facts{font-size:11px;color:var(--muted);margin-top:6px}
+@media(max-width:700px){.owner-grid{grid-template-columns:1fr}.agent-section .agent-card{flex-direction:column;align-items:flex-start}}
