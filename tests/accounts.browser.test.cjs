@@ -17,7 +17,11 @@ const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   res.end(fs.readFileSync(file));
 });
-const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, listingStatus: 'Active', rehabTier: 'heavy',
+const fixture = { priceSource: 'lastSale', lastSale: { date: '2026-07-18', price: 160000 },
+  saleHistory: [{ date: '2026-07-18', price: 160000 }, { date: '2019-05-02', price: 121000 }],
+  owner: { names: ['Ron Example', 'Jane Example'], type: 'Individual', mailingAddress: '9 Mail St, Owensboro, KY 42303', occupied: true },
+  listingInfo: { status: 'Inactive', agentName: 'Pat Agent', agentPhone: '2705550101', agentEmail: 'pat@example.com', officeName: 'Example Realty', officePhone: '2705550199', mlsNumber: '123456', mlsName: 'Owensboro MLS', listedDate: '2026-05-01', removedDate: '2026-07-01', daysOnMarket: 61, listPrice: 164900 },
+  listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, listingStatus: 'Active', rehabTier: 'heavy',
   distressSignals: ['as-is'], comps: [250000, 255000, 260000].map((price, i) => ({ addr: (125 + i * 2) + ' Test St', price, beds: 3, baths: 2, sqft: 1657 })) };
 
 (async () => {
@@ -30,8 +34,11 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     // ---------------- Part 1: account double ----------------
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const scans = [];
+    let openSignup = false;
+    const realConfig = fs.readFileSync(path.join(root, 'kytalyst-config.js'), 'utf8');
     await ctx.route('**/*', async route => {
       const url = route.request().url();
+      if (url.startsWith(origin + '/kytalyst-config.js')) return route.fulfill({ contentType: 'application/javascript', body: openSignup ? realConfig.replace('signupOpen: false', 'signupOpen: true') : realConfig });
       if (url.startsWith(origin + '/account.js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'fixtures/fake-account.js')) });
       if (url.startsWith(origin)) return route.continue();
       if (url.includes('cloudfunctions.net/kytalystScan')) {
@@ -45,6 +52,15 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message));
     const text = sel => page.locator(sel).innerText();
+    // Live config is invite-only: no Create account link, invite note shown.
+    assert.match(realConfig, /signupOpen: false/);
+    await page.goto(origin);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.locator('#authDialog').waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'New here? Create account' }).isVisible(), false);
+    assert.equal(await page.locator('#authInviteNote').isVisible(), true);
+    // The remaining flow tests account creation, so open sign-ups for this test run.
+    openSignup = true;
     await page.goto(origin);
     await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
     await page.locator('#addressInput').fill('123 Test St, Wentzville, MO 63385');
@@ -64,6 +80,19 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     assert.equal(await page.locator('#authDialog').isVisible(), false);
     assert.equal(scans.length, 1);
     assert.match(scans[0], /^Bearer fake-token-/);
+    // Owner, sale history and listing agent
+    assert.match(await text('#statusLine'), /recorded sale \$160,000 on Jul 18, 2026/);
+    assert.match(await text('.metrics-grid'), /Last sold price/i);
+    assert.equal(await text('#ownerNames'), 'Ron Example\nJane Example');
+    assert.match(await text('#ownerSection'), /Owner-occupied/);
+    assert.match(await text('#ownerSection'), /Mailing: 9 Mail St/);
+    assert.equal(await page.locator('#saleHistory tbody tr').count(), 2);
+    assert.match(await text('#agentSection'), /Last listing agent/i);
+    assert.match(await text('#agentSection'), /\(270\) 555-0101 · pat@example\.com/);
+    assert.match(await text('#agentSection'), /MLS #123456 · Owensboro MLS/);
+    assert.equal(await page.locator('#agentSection a[href="tel:2705550101"]').count(), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'owner/agent sections fit on mobile');
+    if (shots) { await page.locator('#ownerSection').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, 'owner-agent-mobile.png'), fullPage: true }); }
     await page.getByRole('link', { name: 'My deals' }).waitFor();
 
     await page.locator('#hipshotInput').fill('30000');
@@ -74,6 +103,7 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     await page.getByRole('button', { name: 'Update analysis inputs', exact: true }).click();
     await page.waitForFunction(() => document.getElementById('dealSaveStatus').textContent === 'Saved to My deals');
     assert.equal(await text('#projectedProfit'), '$20,830');
+    assert.match(await text('.metrics-grid'), /Last sold price/i, 'unchanged price keeps its source label');
 
     // PDF export: the button prints; the print layout is a clean one-page-style sheet.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
@@ -138,7 +168,7 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     // ---------------- Part 2: real Firebase Auth (emulator) ----------------
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const tokens = [];
-    const config = `window.KYTALYST_CONFIG={firebase:{apiKey:'demo-key',authDomain:'127.0.0.1',projectId:'demo-kytalyst'},scanUrl:'https://us-central1-demo.cloudfunctions.net/kytalystScan',emulators:{auth:'${AUTH_EMULATOR}',firestore:{host:'127.0.0.1',port:8089}}};window.kytAccountReady=new Promise(r=>{window.__kytResolveAccount=r;});`;
+    const config = `window.KYTALYST_CONFIG={firebase:{apiKey:'demo-key',authDomain:'127.0.0.1',projectId:'demo-kytalyst'},scanUrl:'https://us-central1-demo.cloudfunctions.net/kytalystScan',emulators:{auth:'${AUTH_EMULATOR}',firestore:{host:'127.0.0.1',port:8089}},signupOpen:true};window.kytAccountReady=new Promise(r=>{window.__kytResolveAccount=r;});`;
     await ctx2.route('**/*', async route => {
       const url = route.request().url();
       if (url.startsWith(origin + '/kytalyst-config.js')) return route.fulfill({ contentType: 'application/javascript', body: config });

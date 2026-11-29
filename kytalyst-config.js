@@ -18,7 +18,9 @@ window.KYTALYST_CONFIG = {
     appId: '1:1081757518234:web:b703b9745c1bde7fdb1223'
   },
   scanUrl: 'https://us-central1-kytalyst-ac77f.cloudfunctions.net/kytalystScan',
-  emulators: null
+  emulators: null,
+  // false = invite-only: no "Create account" on the site (also turn off sign-up in Firebase).
+  signupOpen: false
 };
 // Resolved by account.js once the account layer (Firebase or local mode) is ready.
 window.kytAccountReady = new Promise(resolve => { window.__kytResolveAccount = resolve; });

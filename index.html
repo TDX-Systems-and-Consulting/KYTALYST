@@ -553,7 +553,7 @@ function currentDealResults(){
 }
 function dealSnapshot(){
   const d = lastScanData;
-  const scanKeys = ['address','listPrice','arv','providerEstimate','sqft','yearBuilt','beds','baths','propertyType','listingStatus','listingNotFound','_isFSBO','rehabTier','distressSignals','comps','valuation','agentName','officeName','agentPhone','agentEmail'];
+  const scanKeys = ['address','listPrice','arv','providerEstimate','sqft','yearBuilt','beds','baths','propertyType','listingStatus','listingNotFound','_isFSBO','rehabTier','distressSignals','comps','valuation','agentName','officeName','agentPhone','agentEmail','priceSource','owner','lastSale','saleHistory','listingInfo'];
   const scan = {};
   scanKeys.forEach(k => { if (d[k] !== undefined) scan[k] = d[k]; });
   scan.listPrice = d.scanListPrice ?? d.listPrice;
@@ -701,6 +701,7 @@ async function runScan(){
     data.address = data.address || address;
     loadBudget(data.address);
     await restoreSavedDeal(data);
+    data._priceNote = priceNote(data);
     // Backend now returns 200 even for FSBO/off-market — check the flag
     if (data.listingNotFound) {
       statusLine.textContent = "";
@@ -722,7 +723,7 @@ async function runScan(){
     return;
   }
 
-  statusLine.textContent = "";
+  statusLine.textContent = data._priceNote || "";
   btn.disabled = false;
   btn.classList.remove('is-loading');
   document.body.classList.remove('is-scanning');
@@ -733,6 +734,81 @@ async function runScan(){
   if (manualBtn) manualBtn.style.display = 'block';
   renderResults();
   queueDealSync();
+}
+
+function priceLabel(d){
+  if (d._isFSBO) return 'Asking price';
+  if (d.scanListPrice !== undefined && Number(d.listPrice) !== Number(d.scanListPrice)) return 'Purchase price';
+  return d.priceSource === 'lastSale' ? 'Last sold price' : d.priceSource === 'inactiveListing' ? 'Last asking price' : 'Purchase price';
+}
+function fmtDate(iso){
+  if (!iso) return '';
+  const d = new Date(String(iso).slice(0,10) + 'T12:00:00');
+  return isNaN(d) ? '' : d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function fmtPhone(p){
+  const d = String(p || '').replace(/\D/g,'');
+  return d.length === 10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : String(p || '');
+}
+function priceNote(d){
+  if (d._isFSBO) return '';
+  if (d.priceSource === 'lastSale' && d.lastSale) return `Off market — recorded sale ${money(d.lastSale.price)} on ${fmtDate(d.lastSale.date)}. Purchase price starts there; change it under Set the numbers.`;
+  if (d.priceSource === 'inactiveListing') return 'This listing is no longer active, and no newer sale is on record yet. The price shown is its last asking price — change it under Set the numbers.';
+  return '';
+}
+function renderOwnerSection(d){
+  const o = d.owner, sales = Array.isArray(d.saleHistory) ? d.saleHistory : [];
+  if (!o && !sales.length && !d.lastSale) return '';
+  const typeLabel = o && o.type ? (o.type === 'Organization' ? 'Company / trust' : 'Individual') : '';
+  const occ = o && typeof o.occupied === 'boolean' ? (o.occupied ? 'Owner-occupied' : 'Not owner-occupied') : '';
+  return `
+    <section class="section owner-section" id="ownerSection">
+      <div class="section-head"><span>Owner &amp; sale history</span><span class="section-tag">County records</span></div>
+      <div class="owner-grid">
+        <div class="owner-card">
+          <span class="lbl">Current owner of record</span>
+          <strong id="ownerNames">${o && o.names && o.names.length ? o.names.map(escapeHtml).join('<br>') : 'Not on record'}</strong>
+          ${typeLabel || occ ? `<p>${[typeLabel, occ].filter(Boolean).map(escapeHtml).join(' · ')}</p>` : ''}
+          ${o && o.mailingAddress ? `<p class="owner-mail">Mailing: ${escapeHtml(o.mailingAddress)}</p>` : ''}
+        </div>
+        <div class="owner-card">
+          <span class="lbl">Last recorded sale</span>
+          <strong id="lastSale">${d.lastSale ? `${money(d.lastSale.price)} <small>${escapeHtml(fmtDate(d.lastSale.date))}</small>` : 'None on record'}</strong>
+          <p>The current owner is the buyer in the last recorded sale.</p>
+        </div>
+      </div>
+      ${sales.length ? `<table class="sale-table" id="saleHistory"><thead><tr><th>Sale date</th><th>Price</th></tr></thead><tbody>${sales.map(h=>`<tr><td>${escapeHtml(fmtDate(h.date))}</td><td>${money(h.price)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="budget-note">Recent sales can take a few weeks to appear while the county records the deed.</p>
+    </section>`;
+}
+function renderAgentSection(d){
+  const L = d.listingInfo || (d.agentName ? {agentName:d.agentName, officeName:d.officeName, agentPhone:d.agentPhone, agentEmail:d.agentEmail} : null);
+  if (!L || !(L.agentName || L.officeName)) return '';
+  const active = !L.status || String(L.status).toLowerCase() === 'active';
+  const facts = [
+    L.mlsNumber ? `MLS #${escapeHtml(L.mlsNumber)}${L.mlsName ? ' · ' + escapeHtml(L.mlsName) : ''}` : '',
+    L.listedDate ? `Listed ${escapeHtml(fmtDate(L.listedDate))}` : '',
+    Number.isFinite(L.daysOnMarket) ? `${L.daysOnMarket} days on market` : '',
+    !active && L.removedDate ? `Off market ${escapeHtml(fmtDate(L.removedDate))}` : '',
+    L.listPrice ? `List price ${money(L.listPrice)}` : ''
+  ].filter(Boolean);
+  return `
+    <section class="section agent-section" id="agentSection">
+      <div class="section-head"><span>${active ? 'Listing agent' : 'Last listing agent'}</span>${!active ? '<span class="section-tag">Listing inactive</span>' : ''}</div>
+      <div class="agent-card">
+        <div class="agent-details">
+          ${L.agentName ? `<div class="agent-name" id="agentName">${escapeHtml(L.agentName)}</div>` : ''}
+          ${L.agentPhone || L.agentEmail ? `<div class="agent-contact">${[L.agentPhone ? escapeHtml(fmtPhone(L.agentPhone)) : '', L.agentEmail ? escapeHtml(L.agentEmail) : ''].filter(Boolean).join(' · ')}</div>` : ''}
+          ${L.officeName ? `<div class="agent-office">${escapeHtml(L.officeName)}${L.officePhone ? ' · ' + escapeHtml(fmtPhone(L.officePhone)) : ''}</div>` : ''}
+          ${facts.length ? `<div class="agent-facts">${facts.join(' · ')}</div>` : ''}
+        </div>
+        <div class="agent-actions">
+          ${L.agentPhone ? `<a class="agent-btn" href="tel:${escapeHtml(String(L.agentPhone).replace(/[^0-9+]/g,''))}">Call</a>` : ''}
+          ${L.agentEmail ? `<a class="agent-btn" href="mailto:${escapeHtml(L.agentEmail)}">Email</a>` : ''}
+          ${!L.agentPhone && L.officePhone ? `<a class="agent-btn" href="tel:${escapeHtml(String(L.officePhone).replace(/[^0-9+]/g,''))}">Call office</a>` : ''}
+        </div>
+      </div>
+    </section>`;
 }
 
 function renderResults(){
@@ -782,7 +858,7 @@ function renderResults(){
     </section>
 
     <div class="metrics-grid" aria-label="Property metrics">
-      <div class="metric-cell"><span class="lbl">${data._isFSBO ? 'Asking price' : 'Purchase price'}</span><span class="val" id="metricPrice">${money(data.listPrice)}</span></div>
+      <div class="metric-cell"><span class="lbl">${priceLabel(data)}</span><span class="val" id="metricPrice">${money(data.listPrice)}</span></div>
       <div class="metric-cell"><span class="lbl">ARV</span><span class="val" id="metricArv">${money(data.arv)}</span></div>
       <div class="metric-cell"><span class="lbl">Rehab budget</span><span class="val" id="metricRehab">Draft</span></div>
       <div class="metric-cell"><span class="lbl">Max Offer (MAO)</span><span class="val" id="metricMao">—</span></div>
@@ -824,20 +900,8 @@ function renderResults(){
       }).join('') : '<p class="budget-note">No comparables returned for this property.</p>'}</div>
     </section>
 
-    ${data.agentName ? `
-    <div class="section">
-      <div class="section-head">Listing Agent</div>
-      <div class="agent-card">
-        <div>
-          <div class="agent-name">${escapeHtml(data.agentName)}</div>
-          ${data.officeName ? `<div class="agent-office">${escapeHtml(data.officeName)}</div>` : ''}
-        </div>
-        <div class="agent-actions">
-          ${data.agentPhone ? `<a class="agent-btn" href="tel:${escapeHtml(data.agentPhone)}">Call</a>` : ''}
-          ${data.agentEmail ? `<a class="agent-btn" href="mailto:${escapeHtml(data.agentEmail)}">Email</a>` : ''}
-        </div>
-      </div>
-    </div>` : ''}
+    ${renderOwnerSection(data)}
+    ${renderAgentSection(data)}
   `;
   refreshBudgetSummary();
   refreshDealMetrics();
