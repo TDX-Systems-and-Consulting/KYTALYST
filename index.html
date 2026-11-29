@@ -753,7 +753,12 @@ function fmtPhone(p){
 function priceNote(d){
   if (d._isFSBO) return '';
   if (d.priceSource === 'lastSale' && d.lastSale) return `Off market — recorded sale ${money(d.lastSale.price)} on ${fmtDate(d.lastSale.date)}. Purchase price starts there; change it under Set the numbers.`;
-  if (d.priceSource === 'inactiveListing') return 'This listing is no longer active, and no newer sale is on record yet. The price shown is its last asking price — change it under Set the numbers.';
+  if (d.priceSource === 'inactiveListing') {
+    const off = d.listingInfo && d.listingInfo.removedDate;
+    return off
+      ? `Listing went off market on ${fmtDate(off)} — likely sold, but the sale isn't recorded yet. The price shown is its last asking price; enter the actual price under Set the numbers.`
+      : 'This listing is no longer active, and no newer sale is on record yet. The price shown is its last asking price — change it under Set the numbers.';
+  }
   return '';
 }
 function renderOwnerSection(d){
@@ -847,6 +852,7 @@ function renderResults(){
         <div class="property-badges"><span id="verdictWord" class="verdict-word">HIPSHOT NEEDED</span>
           ${fsboBadge}
           ${!data._isFSBO ? `<span class="status-badge ${data.listingStatus === 'Active' ? 'active' : 'inactive'}">${data.listingStatus === 'Active' ? 'Active on Market' : escapeHtml(data.listingStatus)}</span>` : ''}
+          ${data.priceSource === 'inactiveListing' && data.listingInfo && data.listingInfo.removedDate ? `<span class="status-badge inactive" id="likelySoldBadge">Likely sold · ${escapeHtml(fmtDate(data.listingInfo.removedDate))}</span>` : ''}
         </div>
         <div class="deal-tools">
           ${window.KytAccount && window.KytAccount.enabled ? `<label class="deal-status-label">Deal status<select id="dealStatus" onchange="setDealStatus(this.value)">${DEAL_STATUSES.map(([v,l])=>`<option value="${v}" ${(data.dealStatus||'analyzing')===v?'selected':''}>${l}</option>`).join('')}</select></label>` : ''}

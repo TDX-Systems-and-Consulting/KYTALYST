@@ -105,6 +105,22 @@ const fixture = { priceSource: 'lastSale', lastSale: { date: '2026-07-18', price
     assert.equal(await text('#projectedProfit'), '$20,830');
     assert.match(await text('.metrics-grid'), /Last sold price/i, 'unchanged price keeps its source label');
 
+    // Inactive listing with no newer recorded sale → "likely sold" note and badge
+    const savedFixture = { ...fixture };
+    Object.assign(fixture, { priceSource: 'inactiveListing', listPrice: 299900, lastSale: { date: '2023-03-13', price: 267000 },
+      saleHistory: [{ date: '2023-03-13', price: 267000 }], listingStatus: 'Inactive' });
+    await page.locator('#addressInput').fill('2617 Spendthrift Cv, Owensboro, KY 42303');
+    await page.getByRole('button', { name: 'Scan', exact: true }).click();
+    await page.locator('#likelySoldBadge').waitFor();
+    assert.match(await text('#likelySoldBadge'), /Likely sold · Jul 1, 2026/i);
+    assert.match(await text('#statusLine'), /off market on Jul 1, 2026 — likely sold, but the sale isn't recorded yet/);
+    assert.match(await text('.metrics-grid'), /Last asking price/i);
+    for (const k of Object.keys(fixture)) delete fixture[k];
+    Object.assign(fixture, savedFixture);
+    await page.locator('#addressInput').fill('123 Test St, Wentzville, MO 63385');
+    await page.getByRole('button', { name: 'Scan', exact: true }).click();
+    await page.waitForFunction(() => !document.getElementById('likelySoldBadge') && document.getElementById('projectedProfit')?.textContent === '$20,830');
+
     // PDF export: the button prints; the print layout is a clean one-page-style sheet.
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await page.getByRole('button', { name: 'Export PDF', exact: true }).click();
