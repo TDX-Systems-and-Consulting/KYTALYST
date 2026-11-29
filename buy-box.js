@@ -6,7 +6,7 @@
   'use strict';
   const defaults=Object.freeze({
     zipCode:'63301',latitude:38.858035,longitude:-90.463316,radiusMiles:25,
-    maxPrice:200000,minBeds:2,minBaths:1,minProfit:30000,maxRehab:100000,
+    maxPrice:150000,minBeds:2,minBaths:1,minProfit:30000,maxRehab:100000,
     propertyTypes:['Single Family','Condo','Townhouse','Manufactured','Multi-Family','Apartment'],
     centerSource:'https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_zcta_national.zip',
     maxValuationsPerRun:25,maxListingPages:4,valuationCacheDays:14
