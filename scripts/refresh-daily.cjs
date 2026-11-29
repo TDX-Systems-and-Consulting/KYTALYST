@@ -18,9 +18,19 @@ function createClient(apiKey,fetchFn=fetch){
     calls++;
     const url=new URL('https://api.rentcast.io/v1/'+endpoint);
     for(const [k,v] of Object.entries(params))if(v!=null)url.searchParams.set(k,String(v));
-    const r=await fetchFn(url,{headers:{'X-Api-Key':apiKey,Accept:'application/json'},signal:AbortSignal.timeout(30000)});
-    if(!r.ok){const error=new Error(`RentCast returned HTTP ${r.status}`);error.status=r.status;throw error;}
-    return r.json();
+    // Large buy-box searches can take RentCast well over 30s; wait up to 90s and retry once on a timeout or 5xx.
+    for(let attempt=1;;attempt++){
+      try{
+        const r=await fetchFn(url,{headers:{'X-Api-Key':apiKey,Accept:'application/json'},signal:AbortSignal.timeout(90000)});
+        if(!r.ok){const error=new Error(`RentCast returned HTTP ${r.status} for ${endpoint}`);error.status=r.status;throw error;}
+        return await r.json();
+      }catch(e){
+        const retryable=e.name==='TimeoutError'||e.name==='AbortError'||(e.status>=500)||e.cause;
+        if(attempt>=2||!retryable)throw new Error(`${e.message} (${endpoint}, attempt ${attempt})`);
+        console.log(`RentCast ${endpoint} attempt ${attempt} failed (${e.message}); retrying in 5s…`);
+        await new Promise(res=>setTimeout(res,5000));
+      }
+    }
   }};
 }
 async function refresh({client,previous={},now=new Date(),box=BuyBox.defaults}){
