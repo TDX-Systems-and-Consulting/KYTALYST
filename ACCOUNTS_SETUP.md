@@ -42,3 +42,11 @@ Edit `kytalyst-config.js`: paste the `firebaseConfig` object as `firebase`, and 
 
 ## Limits
 Each account can run 50 scans per day (resets at midnight Central). Change `SCAN_DAILY_LIMIT` in `deploy-function.sh` and redeploy. Paid plans and Stripe come in a later build.
+
+## Invite-only (current setting)
+Only `travis@7pillarsgroup.org` can use KYTALYST. Three locks:
+1. Firebase → Authentication → Settings → User actions → **Enable create (sign-up)** is off, so no new accounts can be made.
+2. The scanner only answers emails in `OWNER_EMAILS` (default in `functions/index.js`; override with `--set-env-vars OWNER_EMAILS=a@x.com,b@y.com` or `*` for everyone).
+3. `firestore.rules` → `invited()` lists the emails allowed to save deals.
+`signupOpen: false` in `kytalyst-config.js` hides "Create account" on the site.
+To invite someone: add their email to 2 and 3, redeploy and republish, then create their account (temporarily allow sign-up, or add them under Authentication → Users → Add user).

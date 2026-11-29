@@ -25,7 +25,8 @@ const AUTH_MESSAGES = {
   'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
   'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
   'auth/network-request-failed': 'Network problem. Check your connection and try again.',
-  'auth/unauthorized-domain': 'This web address is not approved for sign-in yet.'
+  'auth/unauthorized-domain': 'This web address is not approved for sign-in yet.',
+  'auth/admin-restricted-operation': 'KYTALYST is invite-only right now.'
 };
 export function friendlyError(err) {
   return AUTH_MESSAGES[err && err.code] || (err && err.message) || 'Something went wrong. Try again.';

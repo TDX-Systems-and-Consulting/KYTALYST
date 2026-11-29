@@ -9,6 +9,9 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://kytalyst.com,https://www.kytalyst.com,https://tdx-kytalyst.com,https://www.tdx-kytalyst.com')
   .split(',').map(s => s.trim()).filter(Boolean);
 const SCAN_DAILY_LIMIT = Number(process.env.SCAN_DAILY_LIMIT || 50);
+// Invite-only: only these sign-in emails may scan. '*' opens it to every signed-in account.
+const OWNER_EMAILS = (process.env.OWNER_EMAILS || 'travis@7pillarsgroup.org')
+  .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const REQUIRE_AUTH = process.env.REQUIRE_AUTH !== 'false';
 
 function firebase() {
@@ -27,12 +30,17 @@ async function authorize(req) {
   if (!REQUIRE_AUTH) return { uid: 'anonymous' };
   const match = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
   if (!match) throw Object.assign(new Error('Sign in to scan properties'), { status: 401 });
+  let decoded;
   try {
-    const decoded = await firebase().auth.verifyIdToken(match[1]);
-    return { uid: decoded.uid, email: decoded.email || '' };
+    decoded = await firebase().auth.verifyIdToken(match[1]);
   } catch (_) {
     throw Object.assign(new Error('Your sign-in expired. Sign in again.'), { status: 401 });
   }
+  const email = String(decoded.email || '').toLowerCase();
+  if (!OWNER_EMAILS.includes('*') && !OWNER_EMAILS.includes(email)) {
+    throw Object.assign(new Error('KYTALYST is invite-only right now.'), { status: 403 });
+  }
+  return { uid: decoded.uid, email };
 }
 async function countScan(user) {
   if (!REQUIRE_AUTH) return;

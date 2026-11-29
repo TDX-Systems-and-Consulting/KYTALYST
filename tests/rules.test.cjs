@@ -6,6 +6,7 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@fir
 const { doc, getDoc, setDoc, deleteDoc, collection, getDocs } = require('firebase/firestore');
 
 let env;
+const OWNER_EMAIL = { email: 'travis@7pillarsgroup.org' };
 const deal = (over = {}) => Object.assign({ id: '123-test-st', address: '123 Test St', status: 'analyzing', purchasePrice: 160000,
   arv: 255000, arvOverridden: false, hipshot: 30000, assumptions: {}, results: null, scan: { listPrice: 160000 } }, over);
 before(async () => {
@@ -14,7 +15,7 @@ before(async () => {
 after(async () => { if (env) await env.cleanup(); });
 
 test('owners manage their own deals and profile', async () => {
-  const db = env.authenticatedContext('alice').firestore();
+  const db = env.authenticatedContext('alice', OWNER_EMAIL).firestore();
   await assertSucceeds(setDoc(doc(db, 'users/alice/deals/123-test-st'), deal()));
   await assertSucceeds(getDoc(doc(db, 'users/alice/deals/123-test-st')));
   await assertSucceeds(getDocs(collection(db, 'users/alice/deals')));
@@ -23,7 +24,7 @@ test('owners manage their own deals and profile', async () => {
 });
 test('nobody reads or writes another user or signed-out', async () => {
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users/alice/deals/123-test-st'), deal()));
-  const bob = env.authenticatedContext('bob').firestore();
+  const bob = env.authenticatedContext('bob', { email: 'bob@example.com' }).firestore();
   const anon = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(bob, 'users/alice/deals/123-test-st')));
   await assertFails(getDocs(collection(bob, 'users/alice/deals')));
@@ -31,7 +32,7 @@ test('nobody reads or writes another user or signed-out', async () => {
   await assertFails(getDoc(doc(anon, 'users/alice/deals/123-test-st')));
 });
 test('bad deal shapes are rejected', async () => {
-  const db = env.authenticatedContext('alice').firestore();
+  const db = env.authenticatedContext('alice', OWNER_EMAIL).firestore();
   await assertFails(setDoc(doc(db, 'users/alice/deals/123-test-st'), deal({ id: 'other' })));
   await assertFails(setDoc(doc(db, 'users/alice/deals/123-test-st'), deal({ status: 'sold-to-me' })));
   await assertFails(setDoc(doc(db, 'users/alice/deals/123-test-st'), deal({ purchasePrice: '160000' })));
@@ -40,8 +41,15 @@ test('bad deal shapes are rejected', async () => {
 });
 test('scan usage is read-only to its owner and never writable from the browser', async () => {
   await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'usage/alice/days/2026-11-21'), { scans: 3 }));
-  const db = env.authenticatedContext('alice').firestore();
+  const db = env.authenticatedContext('alice', OWNER_EMAIL).firestore();
   await assertSucceeds(getDoc(doc(db, 'usage/alice/days/2026-11-21')));
   await assertFails(setDoc(doc(db, 'usage/alice/days/2026-11-21'), { scans: 0 }));
-  await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'usage/alice/days/2026-11-21')));
+  await assertFails(getDoc(doc(env.authenticatedContext('bob', { email: 'bob@example.com' }).firestore(), 'usage/alice/days/2026-11-21')));
+});
+
+test('a different email cannot use the database even on its own records (invite-only)', async () => {
+  const stranger = env.authenticatedContext('mallory', { email: 'mallory@example.com' }).firestore();
+  await assertFails(setDoc(doc(stranger, 'users/mallory/deals/123-test-st'), deal()));
+  await assertFails(setDoc(doc(stranger, 'users/mallory'), { email: 'mallory@example.com' }));
+  await assertFails(getDocs(collection(stranger, 'users/mallory/deals')));
 });

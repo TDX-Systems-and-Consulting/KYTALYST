@@ -30,8 +30,11 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     // ---------------- Part 1: account double ----------------
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const scans = [];
+    let openSignup = false;
+    const realConfig = fs.readFileSync(path.join(root, 'kytalyst-config.js'), 'utf8');
     await ctx.route('**/*', async route => {
       const url = route.request().url();
+      if (url.startsWith(origin + '/kytalyst-config.js')) return route.fulfill({ contentType: 'application/javascript', body: openSignup ? realConfig.replace('signupOpen: false', 'signupOpen: true') : realConfig });
       if (url.startsWith(origin + '/account.js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'fixtures/fake-account.js')) });
       if (url.startsWith(origin)) return route.continue();
       if (url.includes('cloudfunctions.net/kytalystScan')) {
@@ -45,6 +48,15 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(e.message));
     const text = sel => page.locator(sel).innerText();
+    // Live config is invite-only: no Create account link, invite note shown.
+    assert.match(realConfig, /signupOpen: false/);
+    await page.goto(origin);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.locator('#authDialog').waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('button', { name: 'New here? Create account' }).isVisible(), false);
+    assert.equal(await page.locator('#authInviteNote').isVisible(), true);
+    // The remaining flow tests account creation, so open sign-ups for this test run.
+    openSignup = true;
     await page.goto(origin);
     await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
     await page.locator('#addressInput').fill('123 Test St, Wentzville, MO 63385');
@@ -138,7 +150,7 @@ const fixture = { listPrice: 160000, arv: 999999, sqft: 1657, yearBuilt: 2004, l
     // ---------------- Part 2: real Firebase Auth (emulator) ----------------
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const tokens = [];
-    const config = `window.KYTALYST_CONFIG={firebase:{apiKey:'demo-key',authDomain:'127.0.0.1',projectId:'demo-kytalyst'},scanUrl:'https://us-central1-demo.cloudfunctions.net/kytalystScan',emulators:{auth:'${AUTH_EMULATOR}',firestore:{host:'127.0.0.1',port:8089}}};window.kytAccountReady=new Promise(r=>{window.__kytResolveAccount=r;});`;
+    const config = `window.KYTALYST_CONFIG={firebase:{apiKey:'demo-key',authDomain:'127.0.0.1',projectId:'demo-kytalyst'},scanUrl:'https://us-central1-demo.cloudfunctions.net/kytalystScan',emulators:{auth:'${AUTH_EMULATOR}',firestore:{host:'127.0.0.1',port:8089}},signupOpen:true};window.kytAccountReady=new Promise(r=>{window.__kytResolveAccount=r;});`;
     await ctx2.route('**/*', async route => {
       const url = route.request().url();
       if (url.startsWith(origin + '/kytalyst-config.js')) return route.fulfill({ contentType: 'application/javascript', body: config });

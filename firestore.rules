@@ -4,7 +4,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    // Invite-only: add an email here to let another account save deals.
+    function invited() { return request.auth.token.email in ['travis@7pillarsgroup.org']; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid && invited(); }
 
     match /users/{uid} {
       allow read, delete: if owner(uid);

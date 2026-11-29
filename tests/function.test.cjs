@@ -10,6 +10,9 @@ const Module = require('node:module');
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo-kytalyst';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
 process.env.SCAN_DAILY_LIMIT = '2';
+const OWNER = `owner-${Date.now()}@example.com`;
+const OUTSIDER = `outsider-${Date.now()}@example.com`;
+process.env.OWNER_EMAILS = OWNER.toUpperCase(); // emails match case-insensitively
 process.env.RENTCAST_API_KEY = 'test-rentcast';
 process.env.ANTHROPIC_API_KEY = 'test-anthropic';
 
@@ -66,15 +69,25 @@ function call({ method = 'POST', origin = 'https://tdx-kytalyst.com', token, bod
   });
 }
 
-let token;
-before(async () => {
+let token, outsiderToken;
+async function signUp(email) {
   const host = 'http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  const email = `scan-${Date.now()}@example.com`;
   const r = await realFetch(`${host}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: 'correct-horse-9', returnSecureToken: true }) });
-  token = (await r.json()).idToken;
-  assert.ok(token, 'emulator issued a token');
+  return (await r.json()).idToken;
+}
+before(async () => {
+  token = await signUp(OWNER);
+  outsiderToken = await signUp(OUTSIDER);
+  assert.ok(token && outsiderToken, 'emulator issued tokens');
+});
+
+test('a signed-in account that is not invited is refused before any paid call', async () => {
+  const r = await call({ token: outsiderToken });
+  assert.equal(r.status, 403);
+  assert.match(r.body.error, /invite-only/);
+  assert.equal(providerCalls, 0);
 });
 
 test('preflight only answers approved web addresses', async () => {
