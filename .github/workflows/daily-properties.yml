@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths: ['buy-box.js', '.github/workflows/daily-properties.yml']
   workflow_dispatch:
+    inputs:
+      valuations:
+        description: 'Value estimates this run (each costs 1 RentCast request; default 25)'
+        required: false
+        default: '25'
 permissions:
   contents: write
   pages: write
@@ -27,6 +32,7 @@ jobs:
         run: node scripts/refresh-daily.cjs
         env:
           RENTCAST_API_KEY: ${{ secrets.RENTCAST_API_KEY }}
+          VALUATIONS_PER_RUN: ${{ github.event.inputs.valuations || '25' }}
       - name: Save the refreshed feed
         run: |
           git config user.name 'github-actions[bot]'

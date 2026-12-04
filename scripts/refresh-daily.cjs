@@ -33,7 +33,7 @@ function createClient(apiKey,fetchFn=fetch){
     }
   }};
 }
-async function refresh({client,previous={},now=new Date(),box=BuyBox.defaults}){
+async function refresh({client,previous={},now=new Date(),box=BuyBox.defaults,valuationsPerRun}){
   const rows=[];let complete=false;
   for(let page=0;page<box.maxListingPages;page++){
     const pageRows=await client.get('listings/sale',{latitude:box.latitude,longitude:box.longitude,
@@ -55,9 +55,16 @@ async function refresh({client,previous={},now=new Date(),box=BuyBox.defaults}){
       valuation:isFresh?old.valuation:null,valuedAt:isFresh?old.valuedAt:null,
       valuationState:isFresh?old.valuationState:'pending'};
   });
-  const queue=results.filter(p=>!p.valuation).sort((a,b)=>(a.lastAttemptAt?Date.parse(a.lastAttemptAt):0)-(b.lastAttemptAt?Date.parse(b.lastAttemptAt):0)||new Date(a.firstSeenAt)-new Date(b.firstSeenAt)||a.price-b.price||a.id.localeCompare(b.id));
+  // Spend the day's valuations where they matter most: never-tried before retries, then price drops,
+  // then the newest listings, then the closest to the buy-box center.
+  const listedAt=p=>Date.parse(p.listedDate||p.firstSeenAt)||0;
+  const queue=results.filter(p=>!p.valuation).sort((a,b)=>
+    (a.lastAttemptAt?Date.parse(a.lastAttemptAt):0)-(b.lastAttemptAt?Date.parse(b.lastAttemptAt):0)||
+    (b.change==='price-drop')-(a.change==='price-drop')||
+    listedAt(b)-listedAt(a)||(a.distance??99)-(b.distance??99)||a.id.localeCompare(b.id));
+  const budget=Number.isInteger(valuationsPerRun)&&valuationsPerRun>=0?valuationsPerRun:box.maxValuationsPerRun;
   let attempted=0,errors=0;
-  for(const item of queue.slice(0,box.maxValuationsPerRun)){
+  for(const item of queue.slice(0,budget)){
     attempted++;
     item.lastAttemptAt=now.toISOString();
     try{
@@ -80,6 +87,8 @@ async function refresh({client,previous={},now=new Date(),box=BuyBox.defaults}){
   return {version:1,status:'ready',generatedAt:now.toISOString(),buyBox:box,buyBoxSignature:configHash(box),
     listingCoverage:complete?'complete':'partial',source:'RentCast',valuationBasis:'3 size-adjusted listing comparables; condition unverified',
     totalMatches:results.length,valuedCount:results.filter(p=>p.valuationState==='ready').length,
+    qualifyingCount:results.filter(p=>p.valuation?.arv&&p.screening?.meetsTargetBeforeRehab).length,
+    belowTargetCount:results.filter(p=>p.valuation?.arv&&!p.screening?.meetsTargetBeforeRehab).length,
     pendingCount:results.filter(p=>p.valuationState==='pending').length,valuationAttempts:attempted,
     valuationErrors:errors,apiCalls:client.calls,newCount:results.filter(p=>p.change==='new').length,
     priceDropCount:results.filter(p=>p.change==='price-drop').length,results};
@@ -89,7 +98,8 @@ async function main(){
   if(!key)throw new Error('Add the RENTCAST_API_KEY repository secret to activate the daily property feed.');
   const target=path.resolve(__dirname,'../data/daily.json');
   let previous={};try{previous=JSON.parse(await fs.readFile(target,'utf8'));}catch{}
-  const feed=await refresh({client:createClient(key),previous});
+  const extra=process.env.VALUATIONS_PER_RUN?Number(process.env.VALUATIONS_PER_RUN):undefined;
+  const feed=await refresh({client:createClient(key),previous,valuationsPerRun:extra});
   await fs.mkdir(path.dirname(target),{recursive:true});
   await fs.writeFile(target+'.tmp',JSON.stringify(feed,null,2)+'\n');
   await fs.rename(target+'.tmp',target);
