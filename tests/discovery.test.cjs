@@ -13,10 +13,10 @@ function client(rows=[listing],valuation={subjectProperty:subject,comparables:co
 }
 test('configured buy box includes exact limits and all residential types',()=>{
   assert.equal(BuyBox.defaults.zipCode,'63301');assert.equal(BuyBox.defaults.radiusMiles,25);
-  assert.equal(BuyBox.defaults.maxPrice,200000);assert.equal(BuyBox.defaults.minProfit,30000);assert.equal(BuyBox.defaults.maxRehab,100000);
+  assert.equal(BuyBox.defaults.maxPrice,150000);assert.equal(BuyBox.defaults.minProfit,30000);assert.equal(BuyBox.defaults.maxRehab,100000);
   assert.equal(BuyBox.matches(listing),true);
-  for(const change of [{price:200001},{bedrooms:1},{bathrooms:0},{status:'Inactive'},{latitude:40},{latitude:null},{propertyType:'Land'}])assert.equal(BuyBox.matches({...listing,...change}),false);
-  assert.equal(BuyBox.matches({...listing,price:200000,bedrooms:2,bathrooms:1}),true);
+  for(const change of [{price:150001},{bedrooms:1},{bathrooms:0},{status:'Inactive'},{latitude:40},{latitude:null},{propertyType:'Land'}])assert.equal(BuyBox.matches({...listing,...change}),false);
+  assert.equal(BuyBox.matches({...listing,price:150000,bedrooms:2,bathrooms:1}),true);
 });
 test('ARV derives from exactly 3 distinct comparable price-per-sqft adjustments',()=>{
   const result=V.estimate(subject,[...comps,{...comps[1]},{...subject,price:999999}]);
@@ -36,7 +36,7 @@ test('rehab ceiling is a cap, not an assumed cost',()=>{
 test('daily search requests a radius and correct filters; omits private response fields',async()=>{
   const c=client([{...listing,owner:{email:'private@example.com'},apiKey:'never-publish'}]);
   const f=await refresh({client:c,box,now:new Date('2026-11-11T13:00:00Z')});
-  assert.equal(c.calls[0].params.radius,25);assert.equal(c.calls[0].params.price,'1:200000');
+  assert.equal(c.calls[0].params.radius,25);assert.equal(c.calls[0].params.price,'1:150000');
   assert.equal(c.calls[0].params.bedrooms,'2:*');assert.equal(c.calls[0].params.bathrooms,'1:*');
   assert.equal(f.results[0].valuation.arv,300000);assert.equal(f.results[0].valuation.comps.length,3);
   assert.equal(JSON.stringify(f).includes('private@example.com'),false);assert.equal(JSON.stringify(f).includes('never-publish'),false);
@@ -52,6 +52,17 @@ test('valuation budget leaves honest pending rows instead of dropping matches',a
   const rows=[0,1,2].map(n=>({...listing,id:'id'+n,formattedAddress:n+' Example St'}));
   const f=await refresh({client:client(rows),box,now:new Date('2026-11-11T13:00:00Z')});
   assert.equal(f.totalMatches,3);assert.equal(f.valuationAttempts,2);assert.equal(f.pendingCount,1);
+});
+test('valuations go to price drops, then newest, then closest; a manual run can value more',async()=>{
+  const mk=(n,o)=>({...listing,id:'q'+n,formattedAddress:n+' Queue St',...o});
+  const rows=[mk(1,{listedDate:'2026-10-01'}),mk(2,{listedDate:'2026-11-10'}),mk(3,{listedDate:'2026-11-10',latitude:listing.latitude+0.05}),mk(4,{listedDate:'2026-09-01'})];
+  const c=client(rows);
+  const f=await refresh({client:c,box,now:new Date('2026-11-11T13:00:00Z')});
+  const valued=f.results.filter(p=>p.valuation).map(p=>p.id).sort();
+  assert.deepEqual(valued,['q2','q3'],'two newest listings valued first');
+  const big=await refresh({client:client(rows),box,now:new Date('2026-11-11T13:00:00Z'),valuationsPerRun:10});
+  assert.equal(big.valuationAttempts,4);assert.equal(big.pendingCount,0);
+  assert.equal(big.qualifyingCount+big.belowTargetCount,4);
 });
 test('API authorization/quota failure aborts refresh instead of publishing empty matches',async()=>{
   for(const status of [401,403,429]){

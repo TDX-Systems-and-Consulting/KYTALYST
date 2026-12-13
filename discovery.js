@@ -6,13 +6,21 @@ function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-th
 try{applyTheme(localStorage.getItem('kytalyst-theme')||'dark');}catch{applyTheme('dark');}
 const box=BuyBox.defaults;
 document.getElementById('buyBoxCriteria').innerHTML=[['Search area',box.zipCode+' · '+box.radiusMiles+' miles'],['Purchase ceiling',money(box.maxPrice)],['Minimum size',box.minBeds+' beds · '+box.minBaths+' bath'],['Profit target',money(box.minProfit)],['Rehab ceiling',money(box.maxRehab)],['Refresh schedule','Daily morning']].map(([label,value])=>`<div><span>${label}</span><strong>${value}</strong></div>`).join('');
-let feed=null;let activeFilter='all';
+let feed=null;let activeFilter='target';
+const qualifies=p=>!!(p.valuation?.arv&&p.screening?.meetsTargetBeforeRehab);
+const VIEWS={
+  target:p=>qualifies(p),
+  new:p=>qualifies(p)&&p.change==='new',
+  'price-drop':p=>qualifies(p)&&p.change==='price-drop',
+  below:p=>!!p.valuation?.arv&&!qualifies(p),
+  pending:p=>!p.valuation?.arv
+};
 function setFilter(filter){activeFilter=filter;document.querySelectorAll('.feed-filter').forEach(b=>{b.classList.toggle('is-active',b.dataset.filter===filter);b.setAttribute('aria-pressed',String(b.dataset.filter===filter));});renderFeed();}
 function renderFeed(){
   const results=document.getElementById('feedResults');
   if(!feed||feed.status!=='ready')return;
-  const rows=feed.results.filter(p=>activeFilter==='all'||(activeFilter==='valued'?!!p.valuation?.arv:p.change===activeFilter));
-  if(!rows.length){results.innerHTML='<div class="feed-empty">No properties match this view in the latest saved refresh.</div>';return;}
+  const rows=feed.results.filter(VIEWS[activeFilter]||VIEWS.target);
+  if(!rows.length){results.innerHTML=activeFilter==='target'?`<div class="feed-empty"><h2>No deals that make ${money(box.minProfit)} yet.</h2><p>${feed.pendingCount?`${Number(feed.pendingCount).toLocaleString()} listings in your buy box still need a value estimate. More are checked every morning.`:'Every listing in your buy box was checked. Nothing makes your target today.'}</p></div>`:'<div class="feed-empty">No properties match this view in the latest saved refresh.</div>';return;}
   results.innerHTML=rows.map(p=>{
     const valuation=p.valuation;const screening=p.screening;
     let opportunity='Valuation pending';
@@ -37,9 +45,10 @@ async function loadDailyFeed(){
     feed=data;
     const date=new Date(data.generatedAt);const age=Date.now()-date;
     status.textContent=`Last refreshed ${date.toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})} Central. `+(age>48*3600000?'This list is stale; the next refresh has not arrived. ':'')+(data.listingCoverage==='partial'?'Listing search reached its page limit; coverage is partial. ':'')+'Reloading this page does not make new paid API requests.';
-    document.getElementById('feedCounts').innerHTML=[['Matches',data.totalMatches],['New',data.newCount],['Price drops',data.priceDropCount],['With ARV',data.valuedCount],['Awaiting valuation',data.pendingCount]].map(([label,n])=>`<div><strong>${Number(n)||0}</strong><span>${label}</span></div>`).join('');
+    const n=f=>data.results.filter(VIEWS[f]).length;
+    document.getElementById('feedCounts').innerHTML=[[`Make ${money(box.minProfit)}+`,n('target')],['New deals',n('new')],['Below target',n('below')],['Not checked yet',n('pending')],['In buy box',data.totalMatches]].map(([label,n])=>`<div><strong>${Number(n)||0}</strong><span>${label}</span></div>`).join('');
     renderFeed();
   }catch(_){status.textContent='Could not load the property list. Try Reload list.';if(!feed)results.innerHTML='<div class="feed-empty">Property data is currently unavailable.</div>';}
   finally{button.disabled=false;}
 }
-setFilter('all');loadDailyFeed();
+setFilter('target');loadDailyFeed();
