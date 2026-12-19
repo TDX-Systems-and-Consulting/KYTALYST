@@ -21,6 +21,7 @@
 .hb-levels button[aria-pressed=true]{background:var(--copper);border-color:var(--copper);color:var(--ink)}
 .hb-levels button[data-l=N][aria-pressed=true]{background:var(--surface);border-color:var(--paper);color:var(--paper)}
 .hb-desc{grid-column:1/-1;font-size:12px;color:var(--muted);min-height:1em}.hb-desc:empty{display:none}
+.hb-src{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;padding:2px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:middle}.hb-src.live{color:#1f7a4d;border-color:#1f7a4d;background:rgba(31,122,77,.08)}
 .hb-qty{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}.hb-qty input{width:90px;padding:9px 10px}
 .hb-total{font-size:clamp(34px,6vw,52px);font-weight:650;letter-spacing:-2px;font-variant-numeric:tabular-nums;color:var(--copper-bright);line-height:1.15;margin:6px 0 2px;overflow-wrap:anywhere}
 .hb-sub{color:var(--muted);font-size:12px}
@@ -78,7 +79,7 @@ body{padding-bottom:84px}
 </main>
 <footer class="site-footer"><span class="footer-brand">KYTALYST <i>by TDX Systems &amp; Consulting</i></span><span>Pricing from 7 Pillars Contracting, St. Louis.</span></footer>
 <div class="hb-bar"><div><div><span>Estimated range</span><strong id="hbBarTotal">$0</strong></div><a href="#hbResults">See breakdown ↓</a></div></div>
-<script src="hipshot-builder.js?v=hipshot-1"></script>
+<script src="hipshot-builder.js?v=hipshot-2"></script>
 <script>
 {
 const B = HipshotBuilder;
@@ -95,12 +96,20 @@ try{applyTheme(localStorage.getItem('kytalyst-theme')||'dark');}catch(_){applyTh
 
 $('hbAreas').innerHTML = B.AREAS.map(a => `<div class="hb-area">${esc(a.name)}</div>` + a.items.map(it => `
   <div class="hb-item" data-id="${it.id}">
-    <div class="hb-name">${esc(it.name)}</div><div class="hb-range off" id="r-${it.id}">—</div>
+    <div class="hb-name">${esc(it.name)} <span class="hb-src" id="s-${it.id}"></span></div><div class="hb-range off" id="r-${it.id}">—</div>
     ${it.qty ? `<label class="hb-qty">How many ${esc(it.qty)}? <input type="number" inputmode="numeric" min="0" id="q-${it.id}"></label>` : ''}
     <div class="hb-levels" role="group" aria-label="${esc(it.name)} scope">${Object.entries(B.LEVELS).map(([k,v]) => `<button type="button" data-l="${k}" aria-pressed="false">${v}</button>`).join('')}</div>
     <div class="hb-desc" id="d-${it.id}"></div>
   </div>`).join('')).join('');
-$('hbVersion').textContent = B.PRICE_VERSION + ' · being confirmed by 7 Pillars Contracting.';
+function showSources(){
+  for (const it of B.ITEMS) { const el = $('s-'+it.id); if (!el) continue;
+    const live = it.source === 'jobsmetrix';
+    el.textContent = live ? 'Your JobsMetrix pricing' : 'Market estimate';
+    el.className = 'hb-src' + (live ? ' live' : '');
+    el.title = live ? `From 7 Pillars estimates (${it.sampleSize} job${it.sampleSize === 1 ? '' : 's'}). Light and Full are provisional.` : 'Draft St. Louis estimate, not yet confirmed.'; }
+  $('hbVersion').textContent = B.PRICE_VERSION + ' · being confirmed by 7 Pillars Contracting.';
+}
+showSources();
 
 function house(){ return { sqft:$('hbSqft').value, baths:$('hbBaths').value, stories:$('hbStories').value, year:$('hbYear').value }; }
 function render(){
@@ -120,7 +129,7 @@ function render(){
   $('hbHipshot').textContent = has ? money(e.hipshot) : '—';
   $('hbUse').disabled = !has;
   const row = (a,b,c,d,cls='') => `<tr class="${cls}"><td>${a}</td><td class="lv">${b}</td><td class="n">${c}</td><td class="n">${d}</td></tr>`;
-  $('hbRows').innerHTML = has ? e.lines.map(l => row(esc(l.name + (l.qty !== null ? ` (${l.qty})` : '')), l.levelName, money(l.low), money(l.high))).join('')
+  $('hbRows').innerHTML = has ? e.lines.map(l => row(esc(l.name + (l.qty !== null ? ` (${l.qty})` : '')) + (l.source === 'jobsmetrix' ? ' <span class="hb-src live">JobsMetrix</span>' : ''), l.levelName, money(l.low), money(l.high))).join('')
     + row('Permits, dumpsters, setup and cleanup','5–8%',money(e.soft.low),money(e.soft.high))
     + row('Contingency', Math.round(e.contingency*100)+'%', money(e.contingencyAmount.low), money(e.contingencyAmount.high))
     + row('Total (rounded)','',money(e.low),money(e.high),'sum') : '';
@@ -162,6 +171,7 @@ $('hbBidLink').addEventListener('click', () => {
   $('hbBidLink').href = 'mailto:jason@7pillarsgroup.org?subject=' + encodeURIComponent('Walk-through and bid request' + (a ? ' – ' + a : '')) + '&body=' + encodeURIComponent(summary());
 });
 load(); render();
+B.loadLivePrices().then(ids => { if (ids.length) { showSources(); render(); } });
 }
 </script>
 </body></html>

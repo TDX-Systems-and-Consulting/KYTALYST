@@ -7,7 +7,10 @@
   else root.HipshotBuilder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const PRICE_VERSION = 'Draft St. Louis pricing · Dec 2026';
+  const DRAFT_VERSION = 'Draft St. Louis pricing · Dec 2026';
+  let PRICE_VERSION = DRAFT_VERSION;
+  // Live pricing from JobsMetrix (7 Pillars' own estimates, customer price).
+  const LIVE_URL = 'https://us-central1-kytrac-72d91.cloudfunctions.net/hipshotPrices';
   // unit: each = × quantity · house = flat · sqft = $/house sq ft · floor = $/floor sq ft (85% of house) · roof = $/roof sq ft
   // Each level: [low, high, description]
   const AREAS = [
@@ -103,6 +106,13 @@
         F: [15000, 40000, 'Wall bracing, piers, major repair'] }] }
   ];
   const ITEMS = AREAS.flatMap(a => a.items);
+  ITEMS.forEach(it => { it.source = 'market'; it.draft = { L: it.L.slice(), M: it.M.slice(), F: it.F.slice() }; });
+  // Which builder items get real JobsMetrix numbers, and from where. Only
+  // items whose unit matches exactly: per kitchen, per bath, $/floor sq ft.
+  const LIVE_MAP = { kit: ['packages', 'kitchen'], bath: ['packages', 'bath'], floor: ['rates', 'floor'] };
+  // PROVISIONAL until Jason defines Light/Full (questions doc Q8–Q12):
+  // Mid = what 7 Pillars actually charges; Light ≈ 0.6×, Full ≈ 1.6×.
+  const LIVE_SCALE = { L: 0.6, F: 1.6 };
   const LEVELS = { N: 'None', L: 'Light', M: 'Mid', F: 'Full' };
   const SOFT = { lowPct: 0.05, highPct: 0.08, lowMin: 1500, highMin: 2500 };
   const round500 = n => Math.round(n / 500) * 500;
@@ -140,7 +150,7 @@
       if (level === 'N' || !LEVELS[level]) continue;
       const r = lineCost(item, level, h, qty);
       low += r.low; high += r.high;
-      lines.push({ id: item.id, name: item.name, level, levelName: LEVELS[level], description: item[level][2], qty: item.qty ? r.qty : null, low: r.low, high: r.high });
+      lines.push({ id: item.id, source: item.source, name: item.name, level, levelName: LEVELS[level], description: item[level][2], qty: item.qty ? r.qty : null, low: r.low, high: r.high });
     }
     const softLow = low ? Math.max(SOFT.lowMin, low * SOFT.lowPct) : 0;
     const softHigh = high ? Math.max(SOFT.highMin, high * SOFT.highPct) : 0;
@@ -158,5 +168,44 @@
       priceVersion: PRICE_VERSION
     };
   }
-  return { AREAS, ITEMS, LEVELS, PRICE_VERSION, estimate, lineCost, quantity };
+  // Swap in live numbers. Mid = middle half of observed prices (p25–p75), or
+  // median ±10% with fewer than 3 jobs. Returns the ids it updated.
+  function applyLivePrices(data) {
+    resetPrices();
+    if (!data || typeof data !== 'object') return [];
+    const done = [];
+    const keep = (x, step) => step >= 1 ? Math.round(x / step) * step : cents(x);
+    for (const [id, [group, key]] of Object.entries(LIVE_MAP)) {
+      const st = data[group] && data[group][key];
+      const item = ITEMS.find(i => i.id === id);
+      if (!item || !st || !(Number(st.median) > 0)) continue;
+      const n = Number(st.n) || 0, med = Number(st.median);
+      let lo = n >= 3 && st.p25 > 0 ? Number(st.p25) : med * 0.9;
+      let hi = n >= 3 && st.p75 > 0 ? Number(st.p75) : med * 1.1;
+      if (hi - lo < med * 0.1) { lo = med * 0.95; hi = med * 1.05; }
+      const step = item.unit === 'floor' ? 0 : 100;
+      item.M = [keep(lo, step), keep(hi, step), item.draft.M[2]];
+      for (const l of ['L', 'F']) item[l] = [keep(lo * LIVE_SCALE[l], step), keep(hi * LIVE_SCALE[l], step), item.draft[l][2]];
+      item.source = 'jobsmetrix';
+      item.sampleSize = n;
+      done.push(id);
+    }
+    if (done.length) PRICE_VERSION = '7 Pillars JobsMetrix pricing (' + String(data.generatedAt || '').slice(0, 10) + ') + draft market estimates';
+    return done;
+  }
+  function resetPrices() {
+    ITEMS.forEach(it => { it.L = it.draft.L.slice(); it.M = it.draft.M.slice(); it.F = it.draft.F.slice(); it.source = 'market'; delete it.sampleSize; });
+    PRICE_VERSION = DRAFT_VERSION;
+  }
+  // Fetch live pricing; on any failure the draft prices stay in place.
+  async function loadLivePrices(fetchFn, url) {
+    const f = fetchFn || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return [];
+    try {
+      const r = await f(url || LIVE_URL, { headers: { Accept: 'application/json' } });
+      if (!r || !r.ok) return [];
+      return applyLivePrices(await r.json());
+    } catch (_) { return []; }
+  }
+  return { AREAS, ITEMS, LEVELS, LIVE_URL, get PRICE_VERSION() { return PRICE_VERSION; }, estimate, lineCost, quantity, applyLivePrices, resetPrices, loadLivePrices };
 });
