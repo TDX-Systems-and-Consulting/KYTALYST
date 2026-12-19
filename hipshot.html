@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KYTALYST — Hipshot builder</title>
+<meta name="description" content="Walk a house room by room and get a renovation budget range in seconds. St. Louis area pricing for investors and agents.">
+<meta name="theme-color" content="#101917">
+<link rel="stylesheet" href="design.css?v=discovery-1">
+<style>
+.hb-intro{padding:40px 0 16px}.hb-intro h1{font-size:clamp(34px,5vw,60px);letter-spacing:-2px;margin:16px 0}.hb-intro p{color:var(--muted);font-size:14px;max-width:62ch;margin:0}
+.hb-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:18px}
+.hb-house{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.hb-house label{display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:600;color:var(--muted)}
+.hb-house select{background:var(--ink);border:1px solid var(--line);border-radius:9px;color:var(--paper);font-size:16px;padding:13px 12px;min-height:50px}
+.hb-flag{margin-top:14px;padding:10px 12px;border-left:3px solid var(--copper);background:var(--surface);font-size:12px;border-radius:0 8px 8px 0}
+.hb-area{font:10px var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--copper-bright);margin:22px 0 4px}
+.hb-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.hb-item:last-child{border-bottom:0}
+.hb-name{font-weight:600;font-size:14px}.hb-range{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.hb-range.off{color:var(--muted);font-weight:400}
+.hb-levels{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.hb-levels button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:600}
+.hb-levels button[aria-pressed=true]{background:var(--copper);border-color:var(--copper);color:var(--ink)}
+.hb-levels button[data-l=N][aria-pressed=true]{background:var(--surface);border-color:var(--paper);color:var(--paper)}
+.hb-desc{grid-column:1/-1;font-size:12px;color:var(--muted);min-height:1em}.hb-desc:empty{display:none}
+.hb-qty{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}.hb-qty input{width:90px;padding:9px 10px}
+.hb-total{font-size:clamp(34px,6vw,52px);font-weight:650;letter-spacing:-2px;font-variant-numeric:tabular-nums;color:var(--copper-bright);line-height:1.15;margin:6px 0 2px;overflow-wrap:anywhere}
+.hb-sub{color:var(--muted);font-size:12px}
+.hb-hipshot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.hb-hipshot strong{font-size:24px;font-variant-numeric:tabular-nums}
+.hb-table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;font-variant-numeric:tabular-nums}
+.hb-table th,.hb-table td{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.hb-table th{font:9px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:400}
+.hb-table .n{text-align:right;white-space:nowrap}.hb-table tr.sum td{font-weight:700;border-bottom:0;font-size:15px}
+.hb-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.hb-actions .budget-btn{min-width:150px}
+.hb-msg{font-size:12px;color:var(--muted);margin-top:10px;min-height:1em}
+.hb-bid a{color:var(--copper-bright);font-weight:600;overflow-wrap:anywhere}
+.hb-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:10px 20px calc(10px + env(safe-area-inset-bottom))}
+.hb-bar>div{max-width:1160px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hb-bar span{display:block;font-size:10px;color:var(--muted)}.hb-bar strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--copper-bright)}
+.hb-bar a{color:var(--copper-bright);font-size:12px;text-decoration:none;white-space:nowrap}
+body{padding-bottom:84px}
+@media(max-width:600px){.hb-card{padding:18px}.hb-table thead{display:none}.hb-table td.lv{display:none}}
+</style>
+</head><body>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">↗</span><span><span class="wordmark">KYTA<span>LYST</span></span><span class="tagline">Hipshot builder</span></span></a><div class="nav-actions"><a class="daily-nav" href="index.html">Scan address</a><a class="daily-nav" href="daily.html">Daily matches ↗</a><button id="themeToggleBtn" class="theme-toggle" onclick="toggleTheme()">☀ Light</button></div></header>
+<main>
+<section class="hb-intro"><div class="eyebrow"><span></span> Walk it. Tap it. Know it.</div><h1>Build your <em>Hipshot.</em></h1><p>Walk the property, tap how much work each area needs, and get a renovation budget range in seconds. Built for investors and agents. It's a ballpark, not a contractor's bid.</p></section>
+
+<section class="hb-card" aria-labelledby="houseHead">
+  <div class="section-head"><span id="houseHead"><i class="section-number">01</i> The house</span><span class="section-tag">Size drives the math</span></div>
+  <div class="hb-house">
+    <label>Address (optional)<input id="hbAddr" type="text" placeholder="123 Main St" autocomplete="street-address"></label>
+    <label>Square feet<input id="hbSqft" type="number" inputmode="numeric" min="300" value="1400"></label>
+    <label>Bathrooms<input id="hbBaths" type="number" inputmode="decimal" min="0" step="0.5" value="1"></label>
+    <label>Stories<select id="hbStories"><option value="1">1</option><option value="1.5">1.5</option><option value="2">2</option><option value="3">3</option></select></label>
+    <label>Year built<input id="hbYear" type="number" inputmode="numeric" min="1850" max="2030" placeholder="1955"></label>
+  </div>
+  <div id="hbAge"></div>
+</section>
+
+<section class="hb-card" aria-labelledby="walkHead">
+  <div class="section-head"><span id="walkHead"><i class="section-number">02</i> Walk the house</span><span class="section-tag">Installed prices, labor and materials</span></div>
+  <p class="budget-note" style="margin-top:-6px">Tap None, Light, Mid or Full for each area.</p>
+  <div id="hbAreas"></div>
+</section>
+
+<section class="hb-card" id="hbResults" aria-labelledby="resHead">
+  <div class="section-head"><span id="resHead"><i class="section-number">03</i> Your budget range</span><label class="section-tag">Contingency <select id="hbCont" style="background:var(--ink);color:var(--paper);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:14px;min-height:36px"><option value="0.1">10%</option><option value="0.15" selected>15%</option><option value="0.2">20%</option><option value="0.25">25%</option></select></label></div>
+  <div class="hb-total" id="hbTotal">$0</div>
+  <div class="hb-sub" id="hbPer">Tap a scope level above to start.</div>
+  <div class="hb-hipshot"><div><span class="hb-sub">Your Hipshot (middle of the range)</span><br><strong id="hbHipshot">—</strong></div><button type="button" class="budget-btn" id="hbUse">Use in a deal scan ↗</button></div>
+  <table class="hb-table"><thead><tr><th>Area</th><th class="lv">Scope</th><th class="n">Low</th><th class="n">High</th></tr></thead><tbody id="hbRows"></tbody></table>
+  <div class="hb-actions"><button type="button" class="budget-btn secondary" id="hbCopy">Copy summary</button><button type="button" class="budget-btn secondary" id="hbReset">Start a new house</button></div>
+  <p class="hb-msg" id="hbMsg" role="status"></p>
+  <div class="hb-hipshot hb-bid" style="display:block"><b>Want a real number?</b><br><span class="hb-sub">Get a walk-through and a firm bid from 7 Pillars Contracting. Email <a id="hbBidLink" href="mailto:jason@7pillarsgroup.org">jason@7pillarsgroup.org</a> and paste your summary.</span></div>
+  <p class="budget-note">Budget ranges for planning and financing only, not a contract price or bid. Prices are St. Louis area installed costs and change with materials, access, permits and what's found behind walls. Includes permits, dumpsters, setup and cleanup (5–8%) and the contingency you choose. Older homes can hide lead paint, asbestos, knob-and-tube wiring and sewer lateral problems. Get a licensed contractor's walk-through before you buy.</p>
+  <p class="budget-note" id="hbVersion"></p>
+</section>
+</main>
+<footer class="site-footer"><span class="footer-brand">KYTALYST <i>by TDX Systems &amp; Consulting</i></span><span>Pricing from 7 Pillars Contracting, St. Louis.</span></footer>
+<div class="hb-bar"><div><div><span>Estimated range</span><strong id="hbBarTotal">$0</strong></div><a href="#hbResults">See breakdown ↓</a></div></div>
+<script src="hipshot-builder.js?v=hipshot-1"></script>
+<script>
+{
+const B = HipshotBuilder;
+const $ = id => document.getElementById(id);
+const KEY = 'kytalyst-hipshot-builder-v1', DRAFT = 'kytalyst-hipshot-draft-v1';
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FIELDS = { addr:'hbAddr', sqft:'hbSqft', baths:'hbBaths', stories:'hbStories', year:'hbYear', cont:'hbCont' };
+let S = { levels:{}, qty:{} };
+
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('kytalyst-theme',t);}catch(_){}$('themeToggleBtn').textContent=t==='light'?'🌙 Dark':'☀ Light';}
+window.toggleTheme = () => applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');
+try{applyTheme(localStorage.getItem('kytalyst-theme')||'dark');}catch(_){applyTheme('dark');}
+
+$('hbAreas').innerHTML = B.AREAS.map(a => `<div class="hb-area">${esc(a.name)}</div>` + a.items.map(it => `
+  <div class="hb-item" data-id="${it.id}">
+    <div class="hb-name">${esc(it.name)}</div><div class="hb-range off" id="r-${it.id}">—</div>
+    ${it.qty ? `<label class="hb-qty">How many ${esc(it.qty)}? <input type="number" inputmode="numeric" min="0" id="q-${it.id}"></label>` : ''}
+    <div class="hb-levels" role="group" aria-label="${esc(it.name)} scope">${Object.entries(B.LEVELS).map(([k,v]) => `<button type="button" data-l="${k}" aria-pressed="false">${v}</button>`).join('')}</div>
+    <div class="hb-desc" id="d-${it.id}"></div>
+  </div>`).join('')).join('');
+$('hbVersion').textContent = B.PRICE_VERSION + ' · being confirmed by 7 Pillars Contracting.';
+
+function house(){ return { sqft:$('hbSqft').value, baths:$('hbBaths').value, stories:$('hbStories').value, year:$('hbYear').value }; }
+function render(){
+  const e = B.estimate({ house:house(), levels:S.levels, qty:S.qty, contingency:$('hbCont').value });
+  const byId = Object.fromEntries(e.lines.map(l => [l.id, l]));
+  for (const it of B.ITEMS) {
+    const l = byId[it.id], lv = S.levels[it.id] || 'N';
+    const r = $('r-'+it.id); r.textContent = l ? `${money(l.low)}–${money(l.high)}` : '—'; r.className = 'hb-range' + (l ? '' : ' off');
+    $('d-'+it.id).textContent = l ? l.description : '';
+    const q = $('q-'+it.id); if (q && document.activeElement !== q) q.value = B.quantity(it, e.house, S.qty);
+    document.querySelectorAll(`[data-id="${it.id}"] .hb-levels button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lv));
+  }
+  const has = e.lines.length > 0;
+  const tot = has ? `${money(e.low)} – ${money(e.high)}` : '$0';
+  $('hbTotal').textContent = tot; $('hbBarTotal').textContent = tot;
+  $('hbPer').textContent = has ? `${money(e.perSqft.low)} – ${money(e.perSqft.high)} per sq ft · ${Math.round(e.house.sqft).toLocaleString('en-US')} sq ft` : 'Tap a scope level above to start.';
+  $('hbHipshot').textContent = has ? money(e.hipshot) : '—';
+  $('hbUse').disabled = !has;
+  const row = (a,b,c,d,cls='') => `<tr class="${cls}"><td>${a}</td><td class="lv">${b}</td><td class="n">${c}</td><td class="n">${d}</td></tr>`;
+  $('hbRows').innerHTML = has ? e.lines.map(l => row(esc(l.name + (l.qty !== null ? ` (${l.qty})` : '')), l.levelName, money(l.low), money(l.high))).join('')
+    + row('Permits, dumpsters, setup and cleanup','5–8%',money(e.soft.low),money(e.soft.high))
+    + row('Contingency', Math.round(e.contingency*100)+'%', money(e.contingencyAmount.low), money(e.contingencyAmount.high))
+    + row('Total (rounded)','',money(e.low),money(e.high),'sum') : '';
+  const y = e.ageWarning;
+  $('hbAge').innerHTML = y ? `<div class="hb-flag">${y === 'pre1950' ? 'Built before 1950: plan for lead paint, possible knob-and-tube wiring and an old sewer lateral.' : 'Built before 1978: plan for lead paint.'} Consider 20% contingency.</div>` : '';
+  save();
+  return e;
+}
+function save(){
+  S.house = Object.fromEntries(Object.entries(FIELDS).map(([k,id]) => [k, $(id).value]));
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(_) {}
+}
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && d.levels) { S = { levels:d.levels, qty:d.qty || {} }; for (const [k,id] of Object.entries(FIELDS)) if (d.house && d.house[k] != null && d.house[k] !== '') $(id).value = d.house[k]; }
+  } catch(_) {}
+}
+function summary(){
+  const e = render(), a = $('hbAddr').value.trim();
+  const out = [`Renovation budget range${a ? ' – ' + a : ''}`, `${Math.round(e.house.sqft)} sq ft · ${e.house.baths} ba${e.house.year ? ' · built ' + e.house.year : ''}`, ''];
+  e.lines.forEach(l => out.push(`${l.name}${l.qty !== null ? ' (' + l.qty + ')' : ''}: ${l.levelName} – ${money(l.low)} to ${money(l.high)}`));
+  out.push(`Permits, dumpsters, setup and cleanup: ${money(e.soft.low)} to ${money(e.soft.high)}`, `Contingency: ${Math.round(e.contingency*100)}%`, '',
+    `TOTAL: ${money(e.low)} – ${money(e.high)}`, `Hipshot: ${money(e.hipshot)}`, '', 'Budget range only, not a bid. KYTALYST Hipshot builder · ' + e.priceVersion);
+  return out.join('\n');
+}
+
+$('hbAreas').addEventListener('click', ev => { const b = ev.target.closest('.hb-levels button'); if (!b) return; S.levels[b.closest('.hb-item').dataset.id] = b.dataset.l; render(); });
+$('hbAreas').addEventListener('input', ev => { if (ev.target.id && ev.target.id.startsWith('q-')) { S.qty[ev.target.id.slice(2)] = ev.target.value; render(); } });
+Object.values(FIELDS).forEach(id => $(id).addEventListener('input', () => { if (id === 'hbBaths') delete S.qty.bath; if (id === 'hbSqft') delete S.qty.win; render(); }));
+$('hbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(summary()); $('hbMsg').textContent = 'Summary copied.'; } catch(_) { $('hbMsg').textContent = "Couldn't copy here. Select the breakdown and copy it."; } });
+$('hbReset').addEventListener('click', () => { S = { levels:{}, qty:{} }; $('hbAddr').value = ''; render(); scrollTo({ top:0 }); });
+$('hbUse').addEventListener('click', () => {
+  const e = render(); if (!e.lines.length) return;
+  try { localStorage.setItem(DRAFT, JSON.stringify({ amount:e.hipshot, low:e.low, high:e.high, address:$('hbAddr').value.trim(), at:Date.now() })); } catch(_) {}
+  location.href = 'index.html';
+});
+$('hbBidLink').addEventListener('click', () => {
+  const a = $('hbAddr').value.trim();
+  $('hbBidLink').href = 'mailto:jason@7pillarsgroup.org?subject=' + encodeURIComponent('Walk-through and bid request' + (a ? ' – ' + a : '')) + '&body=' + encodeURIComponent(summary());
+});
+load(); render();
+}
+</script>
+</body></html>
