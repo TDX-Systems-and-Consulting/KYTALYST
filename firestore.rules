@@ -31,6 +31,31 @@ service cloud.firestore {
       }
     }
 
+    // Hipshot sign-ups (HIPSHOT_LEADS_V1): the public page can add one, and nothing else.
+    // It can't read, change or delete any, including its own.
+    function text(d, k, max) { return d[k] is string && d[k].size() <= max; }
+    function lead(d) {
+      return d.keys().hasOnly(['kind', 'visitor', 'name', 'email', 'zip', 'phone', 'emailOk', 'propertyStatus', 'address',
+               'low', 'high', 'hipshot', 'summary', 'priceVersion', 'createdAt'])
+        && d.keys().hasAll(['kind', 'visitor', 'name', 'email', 'zip', 'emailOk', 'createdAt'])
+        && d.kind in ['hipshot', 'bid', 'founding']
+        && text(d, 'visitor', 60) && text(d, 'name', 100) && d.name.size() > 0
+        && text(d, 'email', 200) && d.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && text(d, 'zip', 5) && d.zip.matches('^[0-9]{5}$')
+        && d.emailOk is bool && d.createdAt == request.time
+        && (!('phone' in d) || text(d, 'phone', 30))
+        && (!('propertyStatus' in d) || d.propertyStatus in ['looking', 'contract', 'own'])
+        && (!('address' in d) || text(d, 'address', 200))
+        && (!('summary' in d) || text(d, 'summary', 6000))
+        && (!('priceVersion' in d) || text(d, 'priceVersion', 120))
+        && (!('low' in d) || d.low is number) && (!('high' in d) || d.high is number) && (!('hipshot' in d) || d.hipshot is number);
+    }
+    match /hipshotLeads/{leadId} {
+      allow create: if leadId.size() <= 60 && lead(request.resource.data);
+      allow read, delete: if signedIn() && invited();
+      allow update: if false;
+    }
+
     match /usage/{uid}/{document=**} {
       allow read: if owner(uid);
       allow write: if false;

@@ -21,7 +21,7 @@
       <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 24V10l8-5 8 5v14l-8 5z"/><path d="M12 11v12m1-6 8-6m-8 6 8 6"/></svg></span>
       <span><span class="wordmark">KYTA<span>LYST</span></span><span class="tagline">A TDX investment workspace</span></span>
     </a>
-    <div class="nav-actions"><a class="daily-nav" href="daily.html">Daily matches ↗</a><span class="workspace-label"><i></i> Deal workspace</span><span id="accountSlot" class="account-slot"></span><button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">☀ Light</button></div>
+    <div class="nav-actions"><a class="daily-nav" href="hipshot.html">Hipshot builder</a><a class="daily-nav" href="daily.html">Daily matches ↗</a><span class="workspace-label"><i></i> Deal workspace</span><span id="accountSlot" class="account-slot"></span><button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">☀ Light</button></div>
   </header>
 
   <main>
@@ -140,6 +140,13 @@ function loadBudget(address){
       hipshotAmount = RehabBudget.restore(JSON.parse(saved)).amount;
       hipshotSaved = hipshotAmount !== '';
       budgetStorageMessage = 'Restored for this property.';
+    } else {
+      const draft = JSON.parse(localStorage.getItem('kytalyst-hipshot-draft-v1') || 'null');
+      if (draft && Number.isFinite(Number(draft.amount)) && Date.now() - Number(draft.at) < 2 * 24 * 3600 * 1000) {
+        hipshotAmount = RehabBudget.hipshot(draft.amount).amount;
+        budgetStorageMessage = `From your Hipshot builder (${formatCost(draft.low)}–${formatCost(draft.high)}). Tap Save Hipshot to use it.`;
+        localStorage.removeItem('kytalyst-hipshot-draft-v1');
+      }
     }
   } catch (_) {
     budgetStorageMessage = 'Saved estimate unavailable. Enter your Hipshot below.';
@@ -375,6 +382,7 @@ function renderBudget(){
           <div><span>Upper range <b>+10%</b></span><strong id="hipshotHigh">—</strong></div>
         </div>
         <p class="budget-note">Your rehab ceiling is $100,000. The ±10% range is shown for planning.</p>
+        <p class="budget-note"><a class="daily-nav" href="hipshot.html">Not sure? Build it room by room ↗</a></p>
         <div id="budgetError" class="budget-error" role="alert"></div>
         <p id="budgetStorage" class="budget-note" role="status"></p>
       </div>
