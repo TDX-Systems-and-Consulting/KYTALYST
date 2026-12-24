@@ -126,7 +126,7 @@ body{padding-bottom:84px}
 <div class="hb-bar"><div><div><span>Estimated range</span><strong id="hbBarTotal">$0</strong></div><a href="#hbResults">See breakdown ↓</a></div></div>
 <script src="kytalyst-config.js?v=accounts-1"></script>
 <script type="module" src="account.js?v=hipshot-3"></script>
-<script src="hipshot-builder.js?v=hipshot-3"></script>
+<script src="hipshot-builder.js?v=hipshot-4"></script>
 <script>
 {
 const B = HipshotBuilder;
@@ -153,7 +153,7 @@ function showSources(){
     const live = it.source === 'jobsmetrix';
     el.textContent = live ? 'JTXD pricing' : 'Market estimate';
     el.className = 'hb-src' + (live ? ' live' : '');
-    el.title = live ? `From JTXD Contracting estimates (${it.sampleSize} job${it.sampleSize === 1 ? '' : 's'}). Light and Full are provisional.` : 'Draft St. Louis estimate, not yet confirmed.'; }
+    el.title = live ? 'Based on what JTXD Contracting charges. Light and Full are still being confirmed.' : 'St. Louis market estimate, not yet confirmed.'; }
   $('hbVersion').textContent = B.PRICE_VERSION + ' · being confirmed by JTXD Contracting.';
 }
 showSources();

@@ -29,27 +29,26 @@ test('bad inputs fall back to safe defaults',()=>{
 test('every item has low <= high at every level',()=>{
   for(const it of B.ITEMS) for(const l of ['L','M','F']) assert.ok(it[l][0]<=it[l][1],it.id+l);
 });
-const LIVE={generatedAt:'2026-12-19T06:00:00Z',
-  packages:{kitchen:{n:4,p25:17000,median:19700,p75:23000},bath:{n:2,median:7000},appliances:null},
-  rates:{floor:{n:5,p25:7.2,median:7.92,p75:8.6,unit:'sqft floor'},paint:{n:5,median:4.14}}};
-test('live JobsMetrix prices replace kitchen, bath and flooring only',()=>{
+const LIVE={version:2,area:'St. Louis',updated:'2026-12-24',prices:{kit:{low:17000,high:23000},bath:{low:6250,high:8000},floor:{low:7.25,high:8.75}}};
+test('live JTXD ranges replace kitchen, bath and flooring only',()=>{
   const done=B.applyLivePrices(LIVE);
   try{
     assert.deepEqual(done.sort(),['bath','floor','kit']);
     const it=id=>B.ITEMS.find(i=>i.id===id);
-    assert.deepEqual(it('kit').M.slice(0,2),[17000,23000]);   // p25–p75 with 3+ jobs
-    assert.deepEqual(it('bath').M.slice(0,2),[6300,7700]);    // median ±10% under 3 jobs
-    assert.deepEqual(it('kit').L.slice(0,2),[10200,13800]);   // provisional 0.6×
-    assert.deepEqual(it('kit').F.slice(0,2),[27200,36800]);   // provisional 1.6×
-    assert.deepEqual(it('floor').M.slice(0,2),[7.2,8.6]);
+    assert.deepEqual(it('kit').M.slice(0,2),[17000,23000]);
+    assert.deepEqual(it('bath').M.slice(0,2),[6250,8000]);
+    assert.deepEqual(it('kit').L.slice(0,2),[10200,13800]);   // provisional 0.6x
+    assert.deepEqual(it('kit').F.slice(0,2),[27200,36800]);   // provisional 1.6x
     assert.equal(it('paint').source,'market');
-    const e=B.estimate({house,levels:{kit:'M',paint:'M'}});
-    assert.equal(e.lines.find(l=>l.id==='kit').source,'jobsmetrix');
-    assert.equal(e.lines.find(l=>l.id==='paint').source,'market');
-    assert.match(e.priceVersion,/JobsMetrix pricing \(2026-12-19\)/);
+    assert.match(B.estimate({house,levels:{kit:'M'}}).priceVersion,/^JTXD pricing \(2026-12-24\)/);
   } finally { B.resetPrices(); }
   assert.deepEqual(B.ITEMS.find(i=>i.id==='kit').M.slice(0,2),[15000,28000]);
   assert.match(B.PRICE_VERSION,/^Draft/);
+});
+test('partial, old or broken price data never breaks the page',()=>{
+  assert.deepEqual(B.applyLivePrices({version:2,prices:{bath:{low:5000,high:4000},kit:{low:'x',high:1},floor:{low:7,high:9}}}),['floor']);
+  assert.deepEqual(B.applyLivePrices({version:1,packages:{kitchen:{n:4,median:1}}}),[]);
+  B.resetPrices();
 });
 test('loadLivePrices falls back to draft prices on any failure',async()=>{
   assert.deepEqual(await B.loadLivePrices(async()=>{throw new Error('offline');}),[]);

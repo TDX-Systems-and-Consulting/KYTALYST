@@ -107,9 +107,9 @@
   ];
   const ITEMS = AREAS.flatMap(a => a.items);
   ITEMS.forEach(it => { it.source = 'market'; it.draft = { L: it.L.slice(), M: it.M.slice(), F: it.F.slice() }; });
-  // Which builder items get real JobsMetrix numbers, and from where. Only
-  // items whose unit matches exactly: per kitchen, per bath, $/floor sq ft.
-  const LIVE_MAP = { kit: ['packages', 'kitchen'], bath: ['packages', 'bath'], floor: ['rates', 'floor'] };
+  // Items that can carry real JTXD prices from JobsMetrix. It sends one marked-up low and
+  // high per item (kitchen, per bath, per floor sq ft) and nothing about cost.
+  const LIVE_IDS = ['kit', 'bath', 'floor'];
   // PROVISIONAL until Jason defines Light/Full (questions doc Q8–Q12):
   // Mid = what JTXD actually charges; Light ≈ 0.6×, Full ≈ 1.6×.
   const LIVE_SCALE = { L: 0.6, F: 1.6 };
@@ -168,33 +168,27 @@
       priceVersion: PRICE_VERSION
     };
   }
-  // Swap in live numbers. Mid = middle half of observed prices (p25–p75), or
-  // median ±10% with fewer than 3 jobs. Returns the ids it updated.
+  // Swap in live JTXD ranges for Mid; Light and Full scale from it. Returns the ids it updated.
   function applyLivePrices(data) {
     resetPrices();
-    if (!data || typeof data !== 'object') return [];
+    const live = data && typeof data === 'object' && data.version === 2 && data.prices;
+    if (!live) return [];
     const done = [];
     const keep = (x, step) => step >= 1 ? Math.round(x / step) * step : cents(x);
-    for (const [id, [group, key]] of Object.entries(LIVE_MAP)) {
-      const st = data[group] && data[group][key];
-      const item = ITEMS.find(i => i.id === id);
-      if (!item || !st || !(Number(st.median) > 0)) continue;
-      const n = Number(st.n) || 0, med = Number(st.median);
-      let lo = n >= 3 && st.p25 > 0 ? Number(st.p25) : med * 0.9;
-      let hi = n >= 3 && st.p75 > 0 ? Number(st.p75) : med * 1.1;
-      if (hi - lo < med * 0.1) { lo = med * 0.95; hi = med * 1.05; }
+    for (const id of LIVE_IDS) {
+      const item = ITEMS.find(i => i.id === id), lo = Number(live[id] && live[id].low), hi = Number(live[id] && live[id].high);
+      if (!(lo > 0) || !(hi >= lo)) continue;
       const step = item.unit === 'floor' ? 0 : 100;
-      item.M = [keep(lo, step), keep(hi, step), item.draft.M[2]];
+      item.M = [lo, hi, item.draft.M[2]];
       for (const l of ['L', 'F']) item[l] = [keep(lo * LIVE_SCALE[l], step), keep(hi * LIVE_SCALE[l], step), item.draft[l][2]];
       item.source = 'jobsmetrix';
-      item.sampleSize = n;
       done.push(id);
     }
-    if (done.length) PRICE_VERSION = 'JTXD JobsMetrix pricing (' + String(data.generatedAt || '').slice(0, 10) + ') + draft market estimates';
+    if (done.length) PRICE_VERSION = 'JTXD pricing (' + String(data.updated || '').slice(0, 10) + ') + market estimates';
     return done;
   }
   function resetPrices() {
-    ITEMS.forEach(it => { it.L = it.draft.L.slice(); it.M = it.draft.M.slice(); it.F = it.draft.F.slice(); it.source = 'market'; delete it.sampleSize; });
+    ITEMS.forEach(it => { it.L = it.draft.L.slice(); it.M = it.draft.M.slice(); it.F = it.draft.F.slice(); it.source = 'market'; });
     PRICE_VERSION = DRAFT_VERSION;
   }
   // Fetch live pricing; on any failure the draft prices stay in place.
