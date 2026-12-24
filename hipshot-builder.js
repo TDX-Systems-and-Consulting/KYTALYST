@@ -110,9 +110,8 @@
   // Items that can carry real JTXD prices from JobsMetrix. It sends one marked-up low and
   // high per item (kitchen, per bath, per floor sq ft) and nothing about cost.
   const LIVE_IDS = ['kit', 'bath', 'floor'];
-  // PROVISIONAL until Jason defines Light/Full (questions doc Q8–Q12):
-  // Mid = what JTXD actually charges; Light ≈ 0.6×, Full ≈ 1.6×.
-  const LIVE_SCALE = { L: 0.6, F: 1.6 };
+  // Only Mid is a real JTXD price. Light and Full stay market estimates until Jason sets them.
+  const sourceOf = (item, level) => item.source === 'jobsmetrix' && level === 'M' ? 'jobsmetrix' : 'market';
   const LEVELS = { N: 'None', L: 'Light', M: 'Mid', F: 'Full' };
   const SOFT = { lowPct: 0.05, highPct: 0.08, lowMin: 1500, highMin: 2500 };
   const round500 = n => Math.round(n / 500) * 500;
@@ -150,7 +149,7 @@
       if (level === 'N' || !LEVELS[level]) continue;
       const r = lineCost(item, level, h, qty);
       low += r.low; high += r.high;
-      lines.push({ id: item.id, source: item.source, name: item.name, level, levelName: LEVELS[level], description: item[level][2], qty: item.qty ? r.qty : null, low: r.low, high: r.high });
+      lines.push({ id: item.id, source: sourceOf(item, level), name: item.name, level, levelName: LEVELS[level], description: item[level][2], qty: item.qty ? r.qty : null, low: r.low, high: r.high });
     }
     const softLow = low ? Math.max(SOFT.lowMin, low * SOFT.lowPct) : 0;
     const softHigh = high ? Math.max(SOFT.highMin, high * SOFT.highPct) : 0;
@@ -168,19 +167,16 @@
       priceVersion: PRICE_VERSION
     };
   }
-  // Swap in live JTXD ranges for Mid; Light and Full scale from it. Returns the ids it updated.
+  // Swap in live JTXD ranges for Mid. Returns the ids it updated.
   function applyLivePrices(data) {
     resetPrices();
     const live = data && typeof data === 'object' && data.version === 2 && data.prices;
     if (!live) return [];
     const done = [];
-    const keep = (x, step) => step >= 1 ? Math.round(x / step) * step : cents(x);
     for (const id of LIVE_IDS) {
       const item = ITEMS.find(i => i.id === id), lo = Number(live[id] && live[id].low), hi = Number(live[id] && live[id].high);
       if (!(lo > 0) || !(hi >= lo)) continue;
-      const step = item.unit === 'floor' ? 0 : 100;
       item.M = [lo, hi, item.draft.M[2]];
-      for (const l of ['L', 'F']) item[l] = [keep(lo * LIVE_SCALE[l], step), keep(hi * LIVE_SCALE[l], step), item.draft[l][2]];
       item.source = 'jobsmetrix';
       done.push(id);
     }
@@ -201,5 +197,5 @@
       return applyLivePrices(await r.json());
     } catch (_) { return []; }
   }
-  return { AREAS, ITEMS, LEVELS, LIVE_URL, get PRICE_VERSION() { return PRICE_VERSION; }, estimate, lineCost, quantity, applyLivePrices, resetPrices, loadLivePrices };
+  return { AREAS, ITEMS, LEVELS, LIVE_URL, get PRICE_VERSION() { return PRICE_VERSION; }, estimate, sourceOf, lineCost, quantity, applyLivePrices, resetPrices, loadLivePrices };
 });

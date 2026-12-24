@@ -37,8 +37,11 @@ test('live JTXD ranges replace kitchen, bath and flooring only',()=>{
     const it=id=>B.ITEMS.find(i=>i.id===id);
     assert.deepEqual(it('kit').M.slice(0,2),[17000,23000]);
     assert.deepEqual(it('bath').M.slice(0,2),[6250,8000]);
-    assert.deepEqual(it('kit').L.slice(0,2),[10200,13800]);   // provisional 0.6x
-    assert.deepEqual(it('kit').F.slice(0,2),[27200,36800]);   // provisional 1.6x
+    // Light and Full keep the market numbers, and only Mid is labeled JTXD.
+    assert.deepEqual(it('kit').L.slice(0,2),[4000,8000]); assert.deepEqual(it('kit').F.slice(0,2),[30000,55000]);
+    const src=l=>B.estimate({house,levels:l}).lines.map(x=>x.source);
+    assert.deepEqual(src({kit:'M'}),['jobsmetrix']); assert.deepEqual(src({kit:'L'}),['market']);
+    assert.deepEqual(src({bath:'F',paint:'M'}),['market','market']);
     assert.equal(it('paint').source,'market');
     assert.match(B.estimate({house,levels:{kit:'M'}}).priceVersion,/^JTXD pricing \(2026-12-24\)/);
   } finally { B.resetPrices(); }

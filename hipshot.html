@@ -122,11 +122,11 @@ body{padding-bottom:84px}
   <p class="hb-done" id="bdDone" role="status" hidden>Request sent. JTXD Contracting will contact you to set up a walk-through.</p>
 </section>
 </main>
-<footer class="site-footer"><span class="footer-brand">Hipshot <i>by JTXD Systems &amp; Consulting</i></span><span>Pricing from JTXD Contracting, St. Louis.</span></footer>
+<footer class="site-footer"><span class="footer-brand">Hipshot <i>by JTXD Systems &amp; Consulting</i></span><span>Lines marked JTXD pricing come from JTXD Contracting jobs. The rest are St. Louis market estimates.</span></footer>
 <div class="hb-bar"><div><div><span>Estimated range</span><strong id="hbBarTotal">$0</strong></div><a href="#hbResults">See breakdown ↓</a></div></div>
 <script src="kytalyst-config.js?v=accounts-1"></script>
 <script type="module" src="account.js?v=hipshot-3"></script>
-<script src="hipshot-builder.js?v=hipshot-4"></script>
+<script src="hipshot-builder.js?v=hipshot-5"></script>
 <script>
 {
 const B = HipshotBuilder;
@@ -149,14 +149,14 @@ $('hbAreas').innerHTML = B.AREAS.map(a => `<div class="hb-area">${esc(a.name)}</
     <div class="hb-desc" id="d-${it.id}"></div>
   </div>`).join('')).join('');
 function showSources(){
+  let any = false;
   for (const it of B.ITEMS) { const el = $('s-'+it.id); if (!el) continue;
-    const live = it.source === 'jobsmetrix';
+    const lv = S.levels[it.id], live = B.sourceOf(it, lv && lv !== 'N' ? lv : 'M') === 'jobsmetrix'; any = any || it.source === 'jobsmetrix';
     el.textContent = live ? 'JTXD pricing' : 'Market estimate';
     el.className = 'hb-src' + (live ? ' live' : '');
-    el.title = live ? 'Based on what JTXD Contracting charges. Light and Full are still being confirmed.' : 'St. Louis market estimate, not yet confirmed.'; }
-  $('hbVersion').textContent = B.PRICE_VERSION + ' · being confirmed by JTXD Contracting.';
+    el.title = live ? 'Based on what JTXD Contracting charges.' : 'St. Louis market estimate, not yet confirmed.'; }
+  $('hbVersion').textContent = any ? B.PRICE_VERSION + '. Only lines marked "JTXD pricing" come from JTXD Contracting jobs. Everything else is a St. Louis market estimate.' : 'St. Louis market estimates. JTXD pricing could not load.';
 }
-showSources();
 
 function house(){ return { sqft:$('hbSqft').value, baths:$('hbBaths').value, stories:$('hbStories').value, year:$('hbYear').value }; }
 function render(){
@@ -169,6 +169,7 @@ function render(){
     const q = $('q-'+it.id); if (q && document.activeElement !== q) q.value = B.quantity(it, e.house, S.qty);
     document.querySelectorAll(`[data-id="${it.id}"] .hb-levels button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lv));
   }
+  showSources();
   const has = e.lines.length > 0;
   const tot = has ? `${money(e.low)} – ${money(e.high)}` : '$0';
   $('hbTotal').textContent = tot; $('hbBarTotal').textContent = tot;
@@ -176,9 +177,10 @@ function render(){
   $('hbHipshot').textContent = has ? money(e.hipshot) : '—';
   $('hbUse').disabled = !has; $('nxHip').textContent = has ? money(e.hipshot) : '';
   gate(has);
+  const EST = ' <span class="hb-src">Market estimate</span>';
   const row = (a,b,c,d,cls='') => `<tr class="${cls}"><td>${a}</td><td class="lv">${b}</td><td class="n">${c}</td><td class="n">${d}</td></tr>`;
-  $('hbRows').innerHTML = has ? e.lines.map(l => row(esc(l.name + (l.qty !== null ? ` (${l.qty})` : '')) + (l.source === 'jobsmetrix' ? ' <span class="hb-src live">JTXD pricing</span>' : ''), l.levelName, money(l.low), money(l.high))).join('')
-    + row('Permits, dumpsters, setup and cleanup','5–8%',money(e.soft.low),money(e.soft.high))
+  $('hbRows').innerHTML = has ? e.lines.map(l => row(esc(l.name + (l.qty !== null ? ` (${l.qty})` : '')) + (l.source === 'jobsmetrix' ? ' <span class="hb-src live">JTXD pricing</span>' : EST), l.levelName, money(l.low), money(l.high))).join('')
+    + row('Permits, dumpsters, setup and cleanup' + EST,'5–8%',money(e.soft.low),money(e.soft.high))
     + row('Contingency', Math.round(e.contingency*100)+'%', money(e.contingencyAmount.low), money(e.contingencyAmount.high))
     + row('Total (rounded)','',money(e.low),money(e.high),'sum') : '';
   const y = e.ageWarning;
@@ -198,8 +200,8 @@ function load(){
 function summary(){
   const e = render(), a = $('hbAddr').value.trim();
   const out = [`Renovation budget range${a ? ' – ' + a : ''}`, `${Math.round(e.house.sqft)} sq ft · ${e.house.baths} ba${e.house.year ? ' · built ' + e.house.year : ''}`, ''];
-  e.lines.forEach(l => out.push(`${l.name}${l.qty !== null ? ' (' + l.qty + ')' : ''}: ${l.levelName} – ${money(l.low)} to ${money(l.high)}`));
-  out.push(`Permits, dumpsters, setup and cleanup: ${money(e.soft.low)} to ${money(e.soft.high)}`, `Contingency: ${Math.round(e.contingency*100)}%`, '',
+  e.lines.forEach(l => out.push(`${l.name}${l.qty !== null ? ' (' + l.qty + ')' : ''}: ${l.levelName} – ${money(l.low)} to ${money(l.high)} (${l.source === 'jobsmetrix' ? 'JTXD pricing' : 'market estimate'})`));
+  out.push(`Permits, dumpsters, setup and cleanup: ${money(e.soft.low)} to ${money(e.soft.high)} (market estimate)`, `Contingency: ${Math.round(e.contingency*100)}%`, '',
     `TOTAL: ${money(e.low)} – ${money(e.high)}`, `Hipshot: ${money(e.hipshot)}`, '', 'Budget range only, not a bid. Hipshot by JTXD Systems & Consulting · ' + e.priceVersion);
   return out.join('\n');
 }
@@ -270,7 +272,7 @@ $('bidForm').addEventListener('submit', async ev => {
 window.addEventListener('online', flush); if (queue.length) flush();
 window.kytAccountReady.then(a => a && a.onChange && a.onChange(u => { member = !!u; $('hbMember').hidden = !member; render(); }));
 load(); render();
-B.loadLivePrices().then(ids => { if (ids.length) { showSources(); render(); } });
+B.loadLivePrices().then(ids => { if (ids.length) render(); });
 }
 </script>
 </body></html>
