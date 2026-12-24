@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>KYTALYST — Hipshot leads</title><meta name="theme-color" content="#101917">
+<link rel="stylesheet" href="design.css?v=accounts-1">
+<style>.ld{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px;background:var(--card);font-size:14px;line-height:1.5}.ld b{font-size:16px}.ld a{color:var(--copper-bright);overflow-wrap:anywhere}.ld .t{display:inline-block;border:1px solid var(--copper);color:var(--copper-bright);border-radius:99px;padding:2px 9px;font-size:12px;margin:6px 6px 0 0}.ld small{color:var(--muted)}.ld pre{white-space:pre-wrap;font:inherit;font-size:13px;color:var(--muted)}</style>
+</head><body>
+<header class="topbar"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">↗</span><span><span class="wordmark">KYTA<span>LYST</span></span><span class="tagline">Hipshot leads</span></span></a><div class="nav-actions"><a class="daily-nav" href="hipshot.html">Hipshot page</a><span id="accountSlot"></span></div></header>
+<main><section class="daily-intro"><div class="eyebrow">Everyone who used Hipshot</div><h1>Hipshot <em>leads.</em></h1><p id="ldCount" role="status">Loading…</p><button type="button" class="budget-btn secondary" id="ldCsv" hidden>Download for Excel</button></section><section class="section" id="ldList"></section></main>
+<script src="kytalyst-config.js?v=accounts-1"></script>
+<script type="module" src="account.js?v=hipshot-3"></script>
+<script src="auth-ui.js?v=accounts-1"></script>
+<script src="hipshot-leads.js?v=1"></script>
+<script>
+{
+const $ = id => document.getElementById(id), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => n ? '$' + Math.round(n).toLocaleString('en-US') : '';
+let people = [];
+async function show(user){
+  if (!user) { $('ldCount').textContent = 'Sign in to see your leads.'; $('ldList').innerHTML = ''; $('ldCsv').hidden = true; return; }
+  try { people = HipshotLeads.group(await window.KytAccount.listLeads()); }
+  catch (e) { $('ldCount').textContent = "Couldn't load leads: " + (e.message || e); return; }
+  const c = k => people.filter(p => p[k]).length;
+  $('ldCount').textContent = people.length ? `${people.length} ${people.length === 1 ? "person" : "people"} · ${c('bid')} want a bid · ${c('founding')} want KYTALYST` : 'No leads yet.';
+  $('ldCsv').hidden = !people.length;
+  $('ldList').innerHTML = people.map(p => `<div class="ld"><b>${esc(p.name)}</b> <small>${esc(p.zip)} · ${esc(new Date(p.at).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }))}</small><br><a href="mailto:${esc(encodeURIComponent(p.email).replace(/%40/g, '@'))}">${esc(p.email)}</a>${p.phone ? ` · <a href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>` : ''}<br>${p.bid ? `<span class="t">Wants a bid · ${esc(HipshotLeads.STATUS[p.propertyStatus] || '')}</span>` : ''}${p.founding ? '<span class="t">Wants KYTALYST</span>' : ''}${p.emailOk ? '<span class="t">OK to email news</span>' : ''}<div>${esc(p.address)} ${p.hipshot ? `<b>${money(p.hipshot)}</b> <small>(${money(p.low)}–${money(p.high)})</small>` : ''}</div>${p.summary ? `<details><summary>Breakdown</summary><pre>${esc(p.summary)}</pre></details>` : ''}</div>`).join('');
+}
+$('ldCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + HipshotLeads.csv(people)], { type:'text/csv' })); a.download = 'hipshot-leads.csv'; a.click(); };
+window.kytAccountReady.then(a => a.onChange(show));
+}
+</script>
+</body></html>

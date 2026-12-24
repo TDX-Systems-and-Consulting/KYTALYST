@@ -1,6 +1,6 @@
 // Hipshot builder: walk-through renovation calculator.
 // Prices are DRAFT St. Louis area installed costs (labor + materials), Dec 2026,
-// to be confirmed by 7 Pillars Contracting. Edit PRICE_VERSION when they change.
+// to be confirmed by JTXD Contracting. Edit PRICE_VERSION when they change.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -9,7 +9,7 @@
   'use strict';
   const DRAFT_VERSION = 'Draft St. Louis pricing · Dec 2026';
   let PRICE_VERSION = DRAFT_VERSION;
-  // Live pricing from JobsMetrix (7 Pillars' own estimates, customer price).
+  // Live pricing from JobsMetrix (JTXD Contracting's own estimates, customer price).
   const LIVE_URL = 'https://us-central1-kytrac-72d91.cloudfunctions.net/hipshotPrices';
   // unit: each = × quantity · house = flat · sqft = $/house sq ft · floor = $/floor sq ft (85% of house) · roof = $/roof sq ft
   // Each level: [low, high, description]
@@ -111,7 +111,7 @@
   // items whose unit matches exactly: per kitchen, per bath, $/floor sq ft.
   const LIVE_MAP = { kit: ['packages', 'kitchen'], bath: ['packages', 'bath'], floor: ['rates', 'floor'] };
   // PROVISIONAL until Jason defines Light/Full (questions doc Q8–Q12):
-  // Mid = what 7 Pillars actually charges; Light ≈ 0.6×, Full ≈ 1.6×.
+  // Mid = what JTXD actually charges; Light ≈ 0.6×, Full ≈ 1.6×.
   const LIVE_SCALE = { L: 0.6, F: 1.6 };
   const LEVELS = { N: 'None', L: 'Light', M: 'Mid', F: 'Full' };
   const SOFT = { lowPct: 0.05, highPct: 0.08, lowMin: 1500, highMin: 2500 };
@@ -190,7 +190,7 @@
       item.sampleSize = n;
       done.push(id);
     }
-    if (done.length) PRICE_VERSION = '7 Pillars JobsMetrix pricing (' + String(data.generatedAt || '').slice(0, 10) + ') + draft market estimates';
+    if (done.length) PRICE_VERSION = 'JTXD JobsMetrix pricing (' + String(data.generatedAt || '').slice(0, 10) + ') + draft market estimates';
     return done;
   }
   function resetPrices() {

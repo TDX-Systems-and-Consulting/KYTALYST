@@ -53,3 +53,18 @@ test('a different email cannot use the database even on its own records (invite-
   await assertFails(setDoc(doc(stranger, 'users/mallory'), { email: 'mallory@example.com' }));
   await assertFails(getDocs(collection(stranger, 'users/mallory/deals')));
 });
+
+test('Hipshot sign-ups: anyone can add a good one; only the owner reads; nobody edits', async () => {
+  const { serverTimestamp } = require('firebase/firestore');
+  const lead = (over = {}) => Object.assign({ kind: 'hipshot', visitor: 'v1', name: 'Sam', email: 'sam@example.com', zip: '63301', emailOk: false, low: 1, high: 2, hipshot: 1.5, summary: 's', createdAt: serverTimestamp() }, over);
+  const anon = env.unauthenticatedContext().firestore(), owner = env.authenticatedContext('alice', OWNER_EMAIL).firestore(), bob = env.authenticatedContext('bob', { email: 'bob@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(anon, 'hipshotLeads/a1'), lead()));
+  await assertSucceeds(setDoc(doc(anon, 'hipshotLeads/a2'), lead({ kind: 'bid', propertyStatus: 'own', phone: '314-555-0100', address: '1 Main St' })));
+  await assertFails(setDoc(doc(anon, 'hipshotLeads/a1'), lead({ name: 'Changed' })));
+  await assertFails(getDoc(doc(anon, 'hipshotLeads/a1')));
+  await assertFails(getDocs(collection(bob, 'hipshotLeads')));
+  await assertSucceeds(getDocs(collection(owner, 'hipshotLeads')));
+  await assertFails(deleteDoc(doc(anon, 'hipshotLeads/a1')));
+  for (const bad of [{ email: 'nope' }, { zip: '6330' }, { kind: 'admin' }, { extra: 1 }, { name: '' }, { emailOk: 'yes' }, { createdAt: new Date(0) }, { summary: 'x'.repeat(6001) }, { hipshot: '5' }])
+    await assertFails(setDoc(doc(anon, 'hipshotLeads/bad'), lead(bad)));
+});

@@ -85,6 +85,12 @@ async function firebaseAdapter() {
       const q = fb.query(fb.collection(db, 'users', need(), 'deals'), fb.orderBy('updatedAt', 'desc'), fb.limit(500));
       return (await fb.getDocs(q)).docs.map(d => toPlain(d.data()));
     },
+    // Hipshot sign-ups. Anyone can send one; only the owner's sign-in can read them (firestore.rules).
+    async saveLead(id, lead) { await fb.setDoc(fb.doc(db, 'hipshotLeads', id), Object.assign({}, lead, { createdAt: fb.serverTimestamp() })); },
+    async listLeads() {
+      const q = fb.query(fb.collection(db, 'hipshotLeads'), fb.orderBy('createdAt', 'desc'), fb.limit(1000));
+      return (await fb.getDocs(q)).docs.map(d => Object.assign({ id: d.id }, toPlain(d.data())));
+    },
     async deleteDeal(id) { await fb.deleteDoc(fb.doc(db, 'users', need(), 'deals', id)); }
   };
   function need() {
