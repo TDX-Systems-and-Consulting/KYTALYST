@@ -8,7 +8,7 @@ let html = fs.readFileSync(path.join(root, 'hipshot.html'), 'utf8');
 const swap = (a, b) => { if (html.split(a).length !== 2) throw new Error('Expected once: ' + a); html = html.replace(a, () => b); };
 swap('<meta charset="UTF-8">', '<meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><style>body>*:not(#testGate){display:none!important}</style>'.replace('<style>', '<style id="testHide">'));
 swap('</head><body>', `</head><body>
-<div id="testGate" style="max-width:420px;margin:18vh auto 0;padding:24px;text-align:center"><h1 style="font-size:28px">Hipshot private test</h1><p id="testMsg" role="status" style="margin:12px 0 20px">Checking your sign-in…</p><button type="button" class="budget-btn" id="testIn" hidden>Sign in with Google</button></div>
+<div id="testGate" style="max-width:420px;margin:18vh auto 0;padding:24px;text-align:center"><h1 style="font-size:28px;letter-spacing:normal;line-height:1.2">Hipshot private test</h1><p id="testMsg" role="status" style="margin:12px 0 20px">Checking your sign-in…</p><button type="button" class="budget-btn" id="testIn" hidden>Sign in with Google</button></div>
 <script type="module" src="test-gate.js"></script>
 <div style="padding:10px 16px;text-align:center;background:#7a4a12;color:#fff;font-size:13px">Private test. Sign-ups you enter here save to your real Hipshot leads list.</div>`);
 html = html.replace(/href="\.\/"/g, 'href="hipshot.html"').replace(/<a class="daily-nav" id="hbMember" href="index.html"/, '<a class="daily-nav" id="hbMember" href="hipshot.html"');

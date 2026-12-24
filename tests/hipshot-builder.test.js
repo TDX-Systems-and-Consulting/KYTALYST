@@ -24,7 +24,7 @@ test('quantities, per-square-foot full rewire and flat light roof',()=>{
 test('bad inputs fall back to safe defaults',()=>{
   const e=B.estimate({house:{sqft:'abc',baths:-1},levels:{dry:'L',xyz:'M',paint:'Q'},contingency:9});
   assert.equal(e.house.sqft,1400); assert.equal(e.contingency,0.15); assert.equal(e.lines.length,1);
-  assert.equal(e.soft.low,1500); assert.equal(e.soft.high,2500);
+  assert.equal(e.soft.low,500); assert.equal(e.soft.high,1000);
 });
 test('every item has low <= high at every level',()=>{
   for(const it of B.ITEMS) for(const l of ['L','M','F']) assert.ok(it[l][0]<=it[l][1],it.id+l);
@@ -60,4 +60,13 @@ test('loadLivePrices falls back to draft prices on any failure',async()=>{
   assert.equal(B.ITEMS.find(i=>i.id==='kit').source,'market');
   const ok=await B.loadLivePrices(async(url)=>{assert.equal(url,B.LIVE_URL);return {ok:true,json:async()=>LIVE};});
   assert.equal(ok.length,3); B.resetPrices();
+});
+
+test('flooring can cover part of the house, and small jobs carry small fees',()=>{
+  const f=B.ITEMS.find(i=>i.id==='floor');
+  assert.equal(B.quantity(f,{sqft:2000},{}),1700);
+  assert.deepEqual(B.lineCost(f,'M',{sqft:2000,stories:1},{floor:600}),{low:3300,high:5100,qty:600});
+  assert.deepEqual(B.lineCost(f,'M',{sqft:2000,stories:1},{floor:0}),{low:0,high:0,qty:0});
+  const small=B.estimate({house:{sqft:1540,stories:1},levels:{roof:'M'},contingency:0.1});
+  assert.ok(small.soft.low<=1000&&small.soft.high<=1500);
 });

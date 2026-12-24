@@ -151,6 +151,7 @@ const server = http.createServer((req,res) => {
     assert.equal(await page.locator('#resultsWrap').innerText(),'');
     assert.match(await text('#statusLine'),/No sample data/);
     assert.equal(await page.locator('#scanBtn').isEnabled(),true);
+    feedFixture={status:'waiting'};   // the saved feed is live now, so fake the not-connected state
     await page.goto(origin+'/daily.html');
     await page.waitForFunction(()=>document.getElementById('feedStatus').textContent.includes('not been activated'));
     assert.match(await page.locator('#buyBoxCriteria').innerText(),/63301/);
