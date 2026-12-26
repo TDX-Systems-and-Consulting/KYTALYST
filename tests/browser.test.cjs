@@ -24,7 +24,7 @@ const server = http.createServer((req,res) => {
     // Start from the original all-cash, no-holding model; hard money is switched on in the UI below.
     await context.addInitScript(()=>{try{if(!localStorage.getItem('kytalyst-assumptions-v1'))localStorage.setItem('kytalyst-assumptions-v1',JSON.stringify({financing:'cash',monthlyHolding:0}));}catch(_){}});
     let mode = 'normal';
-    let feedFixture = null;
+    let feedFixture = {version:1,status:'setup-required',generatedAt:null,results:[]}; // the repo's real feed changes daily
     let backendCalls = 0;
     const errors = [];
     await context.route('**/*', async route => {
@@ -199,9 +199,20 @@ const server = http.createServer((req,res) => {
       change:'new',valuationState:'ready',valuedAt:new Date().toISOString(),
       valuation:{arv:255000,comps:fixture.comps},screening:B.screening(160000,255000)};
     feedFixture={version:1,status:'ready',generatedAt:new Date().toISOString(),listingCoverage:'complete',
-      totalMatches:2,newCount:1,priceDropCount:1,valuedCount:2,pendingCount:0,
-      results:[row,{...row,id:'other-listing',address:'200 Another St, MO',change:'price-drop'}]};
+      totalMatches:4,newCount:3,priceDropCount:1,valuedCount:3,pendingCount:1,
+      results:[row,{...row,id:'other-listing',address:'200 Another St, MO',change:'price-drop'},
+        {...row,id:'low-arv',address:'9 Teardown Ave, IL',price:9900,valuation:{arv:13404,comps:fixture.comps},screening:B.screening(9900,13404)},
+        {...row,id:'pending',address:'5 Pending Rd, MO',valuation:null,valuationState:'pending',screening:B.screening(160000,undefined)}]};
     await page.goto(origin+'/daily.html');await page.locator('.feed-card').first().waitFor();
+    // Default view: only deals that make the profit target
+    assert.equal(await page.locator('.feed-card').count(),2);
+    assert.equal(await page.getByText('9 Teardown Ave, IL').count(),0,'a deal that cannot make the target is not listed');
+    assert.match(await page.locator('#feedCounts').innerText(),/2\s*Make \$30,000\+/);
+    await page.getByRole('button',{name:'Below target',exact:true}).click();
+    assert.equal(await page.locator('.feed-card').count(),1);
+    await page.getByRole('button',{name:'Not checked yet',exact:true}).click();
+    assert.equal(await page.locator('.feed-card').count(),1);
+    await page.getByRole('button',{name:'Makes my target',exact:true}).click();
     assert.equal(await page.locator('.feed-card').count(),2);
     await page.getByRole('button',{name:'Price drops',exact:true}).click();
     assert.equal(await page.locator('.feed-card').count(),1);
