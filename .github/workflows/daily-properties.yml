@@ -1,7 +1,8 @@
 name: Refresh daily property matches
 on:
-  schedule:
-    - cron: '0 13 * * *'
+  # Daily RentCast scan paused: Travis opted out of paid RentCast.
+  # schedule:
+  #   - cron: '0 13 * * *'
   push:
     branches: [main]
     paths: ['buy-box.js', '.github/workflows/daily-properties.yml']
