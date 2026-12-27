@@ -11,7 +11,7 @@ const context=vm.createContext({document:window.document,window:{location:{searc
       sqft:1657,yearBuilt:2004,listingStatus:'Active',rehabTier:'heavy',distressSignals:['as-is'],rehab:{total:127000},comps:mode==='fsbo'?[]:[[125,250000],[127,255000],[129,260000]].map(([n,price])=>({addr:n+' Test St',price,sqft:1657,distance:.4,daysOld:mode==='old'?300:40}))}})});
 // Saved assumptions load from storage: start in the original all-cash, no-holding model.
 values.set('kytalyst-assumptions-v1',JSON.stringify({financing:'cash',monthlyHolding:0}));
-for(const file of ['deal-model.js','buy-box.js','valuation.js','rehab-budget.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
+for(const file of ['deal-model.js','buy-box.js','valuation.js','rehab-budget.js','sold-comps.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
 const scripts=[...window.document.querySelectorAll('script')].filter(e=>!e.src);
 vm.runInContext(scripts.at(-1).textContent,context);
 const d=window.document;const el=id=>d.getElementById(id);const value=(id,v)=>{el(id).value=String(v)};
@@ -52,5 +52,17 @@ function hipshot(amount){
   value('as_interestRatePct',-2);run('saveAssumptions()');assert.match(el('assumptionsError').textContent,/zero or greater|between/);
   assert.equal(el('projectedProfit').textContent,'$20,830','bad input leaves numbers unchanged');
   mode='error';await scan('Failed Property');assert.equal(el('resultsWrap').innerHTML,'');assert.match(el('statusLine').textContent,/No sample data/);
-  console.log('DOM checks passed: Hipshot range, base-budget profit, live edits, persistence, property isolation, cleared/invalid/zero input, FSBO, hard money assumptions, failed scan.');
+  assert.equal(el('scanFallback').hidden,false);
+  run('openCompsMode()');
+  assert.equal(el('compsAddress').value,'Failed Property');
+  assert.match(el('compsFormula').textContent,/sold price ÷ comp sq ft × subject sq ft/);
+  value('compsSqft',1100);value('compsAsking',80000);value('compsRehabLow',20000);value('compsRehabHigh',25000);
+  const fill=(i,addr,price,sqft,date)=>{const row=d.querySelectorAll('.sold-comp-row')[i];row.querySelector('[data-comp="address"]').value=addr;row.querySelector('[data-comp="soldPrice"]').value=String(price);row.querySelector('[data-comp="sqft"]').value=String(sqft);row.querySelector('[data-comp="soldDate"]').value=date;};
+  fill(0,'A St',220000,1100,'2026-12-01');fill(1,'B St',222000,1100,'2026-12-05');fill(2,'C St',221000,1100,'2026-12-10');
+  run('refreshCompsDeal()');
+  assert.equal(el('verdictWord').textContent,'DEAL');
+  d.querySelectorAll('.sold-comp-row')[2].querySelector('[data-comp="include"]').checked=false;
+  run('refreshCompsDeal()');
+  assert.equal(el('verdictWord').textContent,'NOT ENOUGH COMPS YET');
+  console.log('DOM checks passed: Hipshot range, base-budget profit, live edits, persistence, property isolation, cleared/invalid/zero input, FSBO, hard money assumptions, failed scan, use-my-comps.');
 })().catch(e=>{console.error(e);process.exitCode=1});

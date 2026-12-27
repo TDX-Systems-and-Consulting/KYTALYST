@@ -6,7 +6,7 @@ The buy box is configured in `buy-box.js`: 25 miles from the Census representati
 
 1. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**: https://github.com/TDX-Systems-and-Consulting/KYTALYST/settings/secrets/actions
 2. Name it exactly `RENTCAST_API_KEY` and enter your RentCast API key. Keep the key out of source files and chat.
-3. Open **Actions → Refresh daily property matches → Run workflow**. Or rerun the initial refresh after adding the key. Once configured, the workflow refreshes every day at **13:00 UTC**, which is **7 a.m. Central Standard Time / 8 a.m. Central Daylight Time**. GitHub schedules can be delayed.
+3. Open **Actions → Refresh daily property matches → Run workflow**. The daily cron is paused because paid RentCast is opted out; `workflow_dispatch` can still run a refresh by hand if a key is ever added again.
 4. Check for a successful refresh and Pages build, then open `daily.html` on the website. Reload list only reloads the saved feed; it does not call RentCast again.
 
 The first merge also attempts a refresh. If the secret is missing, the refresh fails with an activation message, retains the prior feed, and does not call RentCast. The website shows **not activated** until the first successful refresh. The Google Cloud backend key is separate; having it there does not make it available to GitHub Actions. No new Google Cloud server or function deployment is needed for the daily feed.

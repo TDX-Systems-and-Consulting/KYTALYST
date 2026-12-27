@@ -8,6 +8,12 @@ Open **Daily matches** to see the saved buy box and property list: ZIP 63301 + 2
 
 See [DAILY_SETUP.md](DAILY_SETUP.md) for one-time RentCast secret activation, schedule, API-call limits, caching, coverage and valuation limitations. Until the first successful refresh, the page states that activation is required instead of showing fake matches.
 
+## Use my comps ($0/month)
+
+**Use my comps** sits beside the address scan bar. It does not call RentCast. Enter the subject address and living sq ft (size is never assumed), choose **Listed on market** or **Off-market**, add 3+ sold comps, and include or exclude rows. Each included comp is adjusted by `round(sold price ÷ comp sq ft × subject sq ft)`. ARV low / mid / high are the min, median and max of those values. A firm Deal verdict stays on hold until 3 recent sold comps (sold in the last 180 days, spread within 20%) are included. Hipshot can be a low–high rehab range or a single amount with the usual ±10% range, and is labeled as a ballpark estimate, not a bid. Hipshot handoff links can prefill `?address=...&rehabLow=...&rehabHigh=...` or `?hipshot=...`.
+
+The daily RentCast refresh schedule is paused. `workflow_dispatch` remains available if you ever want to run it by hand.
+
 ## Using Hipshot
 
 1. Scan the address. One address field is shown beside Scan. Google Places suggestions replace the plain input when available; use **Enter address manually** to switch. If Maps fails, plain entry stays available automatically.

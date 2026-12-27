@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Yellowtail&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="design.css?v=comps-2">
+<link rel="stylesheet" href="design.css?v=comps-3">
 <script>
   (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({
     key: "AIzaSyBBJGJy8fxsb5C63eCXQnq1MN14OX8D5-0",
@@ -66,7 +66,14 @@
       <button class="scan-btn" id="scanBtn" aria-label="Scan" onclick="runScan()">Scan</button>
     </div>
     <button id="addressModeBtn" class="address-mode-btn" onclick="toggleAddressEntry()" hidden>Enter address manually</button>
+    <div class="comps-entry">
+      <button type="button" class="comps-entry-btn" id="useMyCompsBtn" onclick="openCompsMode()">Use my comps</button>
+      <p class="comps-entry-note">$0/month · no RentCast needed. Enter sold comps yourself and get ARV, Max Offer, and a Deal verdict.</p>
+    </div>
     <div class="status-line" id="statusLine" role="status"></div>
+    <div class="scan-fallback" id="scanFallback" hidden>
+      <button type="button" class="scan-fallback-btn" id="scanFallbackBtn" onclick="openCompsMode()">Use my comps with this address</button>
+    </div>
     <button id="fsboManualBtn" class="manual-price-btn" onclick="showFSBOForm()" style="display:none;">✎ &nbsp; Enter price manually · FSBO / off-market</button>
   </div>
 
@@ -87,6 +94,7 @@
 <script src="buy-box.js?v=model-1"></script>
 <script src="valuation.js?v=comps-2"></script>
 <script src="rehab-budget.js?v=model-1"></script>
+<script src="sold-comps.js?v=comps-3"></script>
 <script>
 // --- Light/Dark theme toggle (same pattern as JOBSpan) ---
 function applyTheme(theme){
@@ -700,6 +708,8 @@ async function runScan(){
   document.getElementById('emptyState').style.display = "none";
   lastScanData = null;
   document.getElementById('fsboManualBtn').style.display = 'none';
+  const fallback = document.getElementById('scanFallback');
+  if (fallback) fallback.hidden = true;
 
   let data;
 
@@ -727,11 +737,13 @@ async function runScan(){
     }
   }catch(err){
     console.warn('Live scan failed:', err.message);
-    statusLine.textContent = 'Scan failed: ' + err.message + '. No sample data is used. Try again.';
+    statusLine.textContent = 'Scan failed: ' + err.message + '. No sample data is used. Try again, or switch to Use my comps.';
     lastScanData = null;
     btn.disabled = false;
     btn.classList.remove('is-loading');
     document.body.classList.remove('is-scanning');
+    const fallback = document.getElementById('scanFallback');
+    if (fallback) fallback.hidden = false;
     return;
   }
 
@@ -739,6 +751,8 @@ async function runScan(){
   btn.disabled = false;
   btn.classList.remove('is-loading');
   document.body.classList.remove('is-scanning');
+  const fallbackOk = document.getElementById('scanFallback');
+  if (fallbackOk) fallbackOk.hidden = true;
 
   lastScanData = data;
   // After a live scan succeeds, show the manual override button
@@ -931,12 +945,252 @@ function renderResults(){
   refreshBudgetSummary();
   refreshDealMetrics();
 }
+let compsDeal = null;
+function defaultCompsDeal(prefill){
+  const p = prefill || {};
+  return {
+    address: p.address || (document.getElementById('addressInput') && document.getElementById('addressInput').value.trim()) || '',
+    sqft: p.sqft || '',
+    beds: p.beds || '',
+    baths: p.baths || '',
+    listingStatus: p.listingStatus === 'offmarket' ? 'offmarket' : 'listed',
+    askingPrice: p.askingPrice || '',
+    rehabLow: p.rehabLow || '',
+    rehabHigh: p.rehabHigh || '',
+    hipshot: p.hipshot || '',
+    comps: [SoldComps.emptyComp(), SoldComps.emptyComp(), SoldComps.emptyComp()]
+  };
+}
+function readCompsDealFromDom(){
+  if (!document.getElementById('compsAddress')) return compsDeal;
+  const rows = [...document.querySelectorAll('.sold-comp-row')].map(row => ({
+    address: row.querySelector('[data-comp="address"]').value,
+    soldPrice: row.querySelector('[data-comp="soldPrice"]').value,
+    soldDate: row.querySelector('[data-comp="soldDate"]').value,
+    sqft: row.querySelector('[data-comp="sqft"]').value,
+    source: row.querySelector('[data-comp="source"]').value,
+    include: row.querySelector('[data-comp="include"]').checked
+  }));
+  compsDeal = {
+    address: document.getElementById('compsAddress').value.trim(),
+    sqft: document.getElementById('compsSqft').value,
+    beds: document.getElementById('compsBeds').value,
+    baths: document.getElementById('compsBaths').value,
+    listingStatus: document.getElementById('compsOffMarket').classList.contains('is-active') ? 'offmarket' : 'listed',
+    askingPrice: document.getElementById('compsAsking').value,
+    rehabLow: document.getElementById('compsRehabLow').value,
+    rehabHigh: document.getElementById('compsRehabHigh').value,
+    hipshot: document.getElementById('compsHipshot').value,
+    comps: rows.length ? rows : [SoldComps.emptyComp(), SoldComps.emptyComp(), SoldComps.emptyComp()]
+  };
+  return compsDeal;
+}
+function persistCompsDeal(){
+  if (!compsDeal || !compsDeal.address) return;
+  try { localStorage.setItem('kytalyst-sold-comps:' + compsDeal.address.toLowerCase(), JSON.stringify(compsDeal)); } catch (_) {}
+}
+function restoreCompsDeal(address){
+  if (!address) return null;
+  try { return JSON.parse(localStorage.getItem('kytalyst-sold-comps:' + address.toLowerCase()) || 'null'); } catch (_) { return null; }
+}
+function openCompsMode(prefill){
+  const fromScan = document.getElementById('addressInput').value.trim();
+  const saved = restoreCompsDeal((prefill && prefill.address) || fromScan);
+  compsDeal = Object.assign(defaultCompsDeal(prefill), saved || {}, prefill && prefill.address ? { address: prefill.address } : {});
+  if (prefill) {
+    ['sqft','beds','baths','askingPrice','rehabLow','rehabHigh','hipshot','listingStatus'].forEach(k => {
+      if (prefill[k]) compsDeal[k] = prefill[k];
+    });
+    if (prefill.comps && prefill.comps.length) compsDeal.comps = prefill.comps;
+  }
+  if (!compsDeal.address && fromScan) compsDeal.address = fromScan;
+  if (compsDeal.address) document.getElementById('addressInput').value = compsDeal.address;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('scanFallback').hidden = true;
+  document.getElementById('statusLine').textContent = 'Use my comps · $0 data cost. Hipshot is a ballpark estimate, not a bid.';
+  document.body.classList.add('has-results');
+  renderCompsWorkspace();
+}
+function addSoldCompRow(){
+  readCompsDealFromDom();
+  compsDeal.comps.push(SoldComps.emptyComp());
+  renderCompsWorkspace();
+}
+function removeSoldCompRow(index){
+  readCompsDealFromDom();
+  if (compsDeal.comps.length <= 1) return;
+  compsDeal.comps.splice(index, 1);
+  renderCompsWorkspace();
+}
+function setListingStatus(status){
+  readCompsDealFromDom();
+  compsDeal.listingStatus = status;
+  renderCompsWorkspace();
+}
+function refreshCompsDeal(){
+  readCompsDealFromDom();
+  persistCompsDeal();
+  updateCompsResults();
+}
+function sourceOptions(selected){
+  return SoldComps.SOURCES.map(s => `<option value="${escapeHtml(s)}" ${s === selected ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+}
+function renderCompsWorkspace(){
+  const d = compsDeal || defaultCompsDeal();
+  const listed = d.listingStatus !== 'offmarket';
+  document.getElementById('resultsWrap').innerHTML = `
+    <div class="comps-workspace" id="compsWorkspace">
+      <section class="section" id="compsSubjectSection">
+        <div class="section-head"><span><i class="section-number">01</i> Subject property</span><span class="section-tag">Use my comps · $0/month</span></div>
+        <div class="budget-grid">
+          <label class="comps-span">Address<input id="compsAddress" type="text" value="${escapeHtml(d.address)}" oninput="refreshCompsDeal()"></label>
+          <label>Living sq ft (required)<input id="compsSqft" type="number" min="1" step="1" inputmode="numeric" placeholder="Never assumed" value="${escapeHtml(d.sqft)}" oninput="refreshCompsDeal()"></label>
+          <label>Beds (optional)<input id="compsBeds" type="number" min="0" step="1" value="${escapeHtml(d.beds)}" oninput="refreshCompsDeal()"></label>
+          <label>Baths (optional)<input id="compsBaths" type="number" min="0" step="0.5" value="${escapeHtml(d.baths)}" oninput="refreshCompsDeal()"></label>
+        </div>
+        <div class="listing-toggle" role="group" aria-label="Listing status">
+          <button type="button" id="compsListed" class="${listed ? 'is-active' : ''}" onclick="setListingStatus('listed')">Listed on market</button>
+          <button type="button" id="compsOffMarket" class="${listed ? '' : 'is-active'}" onclick="setListingStatus('offmarket')">Off-market</button>
+        </div>
+        <label class="budget-field">${listed ? 'Asking price ($)' : 'Seller asking price ($, optional)'}
+          <input id="compsAsking" type="number" min="0" step="1" value="${escapeHtml(d.askingPrice)}" oninput="refreshCompsDeal()" placeholder="${listed ? 'Required for a listed Deal / No Deal' : 'Leave blank to calculate Max Offer only'}">
+        </label>
+      </section>
+      <section class="section hipshot-section" id="compsHipshotSection">
+        <div class="section-head"><span><i class="section-number">02</i> Your <em class="hip-script">Hipshot</em></span><span class="section-tag">Ballpark estimate, not a bid</span></div>
+        <p class="budget-note">Enter a Hipshot rehab range, or a single Hipshot amount and KYTALYST will show the usual ±10% range. The conservative check uses the high Hipshot.</p>
+        <div class="budget-grid">
+          <label>Hipshot rehab low ($)<input id="compsRehabLow" type="number" min="0" step="1" value="${escapeHtml(d.rehabLow)}" oninput="refreshCompsDeal()"></label>
+          <label>Hipshot rehab high ($)<input id="compsRehabHigh" type="number" min="0" step="1" value="${escapeHtml(d.rehabHigh)}" oninput="refreshCompsDeal()"></label>
+        </div>
+        <label class="budget-field">Or a single Hipshot amount ($)
+          <input id="compsHipshot" type="number" min="0" step="0.01" value="${escapeHtml(d.hipshot)}" oninput="refreshCompsDeal()" placeholder="Uses ±10% if the range is empty">
+        </label>
+        <div class="hipshot-range" aria-live="polite">
+          <div><span>Rehab low</span><strong id="compsRehabLowOut">—</strong></div>
+          <div><span>Rehab high</span><strong id="compsRehabHighOut">—</strong></div>
+        </div>
+      </section>
+      <section class="section" id="compsTableSection">
+        <div class="section-head"><span><i class="section-number">03</i> Sold comps</span><span class="section-tag">3–5+ comps · include or exclude</span></div>
+        <p class="formula-note" id="compsFormula">Each included sold comp is adjusted by living sq ft: <strong>round(sold price ÷ comp sq ft × subject sq ft)</strong>. ARV low / mid / high are the minimum, median and maximum of those adjusted values. Source and sold date stay on every comp.</p>
+        <div class="sold-comps-list" id="soldCompsTable">
+            ${d.comps.map((c,i) => `<article class="sold-comp-row">
+              <label class="comp-include-label"><input class="comp-include" data-comp="include" type="checkbox" ${c.include !== false ? 'checked' : ''} onchange="refreshCompsDeal()" aria-label="Include comp ${i+1}"> Include</label>
+              <label>Address<input data-comp="address" type="text" value="${escapeHtml(c.address)}" oninput="refreshCompsDeal()"></label>
+              <label>Sold price ($)<input data-comp="soldPrice" type="number" min="0" step="1" value="${escapeHtml(c.soldPrice)}" oninput="refreshCompsDeal()"></label>
+              <label>Sold date<input data-comp="soldDate" type="date" value="${escapeHtml(c.soldDate)}" oninput="refreshCompsDeal()"></label>
+              <label>Living sq ft<input data-comp="sqft" type="number" min="1" step="1" value="${escapeHtml(c.sqft)}" oninput="refreshCompsDeal()"></label>
+              <label>Source<select data-comp="source" onchange="refreshCompsDeal()">${sourceOptions(c.source || 'Agent / MLS')}</select></label>
+              <button type="button" class="budget-btn secondary" onclick="removeSoldCompRow(${i})">Remove</button>
+              <span class="sold-comp-meta" data-comp-meta="${i}"></span>
+            </article>`).join('')}
+        </div>
+        <div class="comps-actions">
+          <button type="button" class="budget-btn secondary" id="addSoldCompBtn" onclick="addSoldCompRow()">Add sold comp</button>
+        </div>
+      </section>
+      <section id="verdictBanner" class="verdict-banner pending" aria-label="Deal overview">
+        <div class="property-summary">
+          <div class="section-kicker">Use my comps / opportunity overview</div>
+          <h2 class="property-address" id="compsAddressOut">${escapeHtml(d.address || 'Subject property')}</h2>
+          <div class="property-badges"><span id="verdictWord" class="verdict-word">NOT ENOUGH COMPS YET</span>
+            <span class="status-badge" id="compsListingBadge">${listed ? 'Listed on market' : 'Off-market'}</span>
+            <span class="strength-pill thin" id="compsStrength">Thin — add 3 recent sold comps</span>
+          </div>
+          <p class="budget-note" id="verdictReason" role="status"></p>
+        </div>
+        <div class="verdict-profit">
+          <span class="profit-label" id="compsProfitLabel">The projected upside</span>
+          <div class="num" id="projectedProfit" aria-live="polite">—</div>
+          <div class="profit-target" id="profitTarget">Add 3 recent sold comps to complete the analysis.</div>
+          <div class="max-offer-hero" id="compsMaxOffer" hidden></div>
+        </div>
+      </section>
+      <div class="arv-strip" aria-label="ARV from sold comps">
+        <div><span>ARV low</span><strong id="compsArvLow">—</strong></div>
+        <div><span>ARV mid / median</span><strong id="compsArvMid">—</strong></div>
+        <div><span>ARV high</span><strong id="compsArvHigh">—</strong></div>
+      </div>
+      <div class="metrics-grid" aria-label="Property metrics">
+        <div class="metric-cell"><span class="lbl" id="compsPriceLabel">${listed ? 'Asking price' : 'Seller asking'}</span><span class="val" id="metricPrice">—</span></div>
+        <div class="metric-cell"><span class="lbl">ARV mid</span><span class="val" id="metricArv">—</span></div>
+        <div class="metric-cell"><span class="lbl">Hipshot high</span><span class="val" id="metricRehab">—</span></div>
+        <div class="metric-cell"><span class="lbl">Max Offer</span><span class="val" id="metricMao">—</span></div>
+        <div class="metric-cell"><span class="lbl">Sq ft</span><span class="val" id="compsSqftOut">—</span></div>
+        <div class="metric-cell"><span class="lbl">Profit range</span><span class="val" id="compsProfitRange">—</span></div>
+      </div>
+    </div>`;
+  updateCompsResults();
+}
+function updateCompsResults(){
+  if (!compsDeal || typeof SoldComps === 'undefined') return;
+  const result = SoldComps.evaluateDeal(Object.assign({}, compsDeal, { assumptions: dealAssumptions }));
+  const a = result.analysis;
+  const call = result.verdict;
+  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  set('compsAddressOut', compsDeal.address || 'Subject property');
+  set('compsSqftOut', a.subjectSqFt ? a.subjectSqFt.toLocaleString() : '—');
+  set('compsArvLow', a.arv ? money(a.arv.low) : '—');
+  set('compsArvMid', a.arv ? money(a.arv.mid) : '—');
+  set('compsArvHigh', a.arv ? money(a.arv.high) : '—');
+  set('metricArv', a.arv ? money(a.arv.mid) : '—');
+  set('metricPrice', result.asking ? money(result.asking) : (compsDeal.listingStatus === 'offmarket' ? 'Not entered' : '—'));
+  set('metricRehab', result.rehab ? formatCost(result.rehab.high) : '—');
+  set('metricMao', call.mao ? money(call.mao) : '—');
+  set('compsRehabLowOut', result.rehab ? formatCost(result.rehab.low) : '—');
+  set('compsRehabHighOut', result.rehab ? formatCost(result.rehab.high) : '—');
+  const banner = document.getElementById('verdictBanner');
+  if (banner) banner.className = 'verdict-banner ' + (call.code || 'pending');
+  set('verdictWord', call.label);
+  set('verdictReason', call.next || '');
+  const pill = document.getElementById('compsStrength');
+  if (pill) { pill.className = 'strength-pill ' + a.strength; pill.textContent = a.strengthLabel; }
+  a.rows.forEach((row, i) => {
+    const meta = document.querySelector(`[data-comp-meta="${i}"]`);
+    if (!meta) return;
+    if (!row.include) { meta.textContent = 'Excluded from ARV.'; return; }
+    const bits = [
+      row.source,
+      row.soldDate ? 'Sold ' + fmtDate(row.soldDate) : 'Sold date needed',
+      row.adjustedValue ? money(row.adjustedValue) + ' at subject size' : 'Needs sold price and sq ft',
+      row.stale ? 'Older than 180 days' : null
+    ].filter(Boolean);
+    meta.innerHTML = `<span class="sold-comp-adjusted">${escapeHtml(bits.join(' · '))}</span>`;
+  });
+  const maxOffer = document.getElementById('compsMaxOffer');
+  if (compsDeal.listingStatus === 'offmarket' && call.mao) {
+    maxOffer.hidden = false;
+    maxOffer.textContent = 'Max Offer ' + money(call.mao);
+    set('compsProfitLabel', result.asking ? 'The projected upside' : 'Maximum Offer');
+  } else if (maxOffer) {
+    maxOffer.hidden = true;
+    set('compsProfitLabel', 'The projected upside');
+  }
+  if (result.profits) {
+    set('projectedProfit', money(result.profits.mid));
+    set('compsProfitRange', money(result.profits.low) + ' – ' + money(result.profits.high));
+    set('profitTarget', 'Conservative ' + money(result.profits.conservative) + ' · mid ' + money(result.profits.mid) + ' · optimistic ' + money(result.profits.optimistic));
+  } else if (call.mao && compsDeal.listingStatus === 'offmarket' && !result.asking) {
+    set('projectedProfit', money(call.mao));
+    set('compsProfitRange', '—');
+    set('profitTarget', 'Maximum Offer at the low ARV and high Hipshot, using your profit target.');
+  } else {
+    set('projectedProfit', '—');
+    set('compsProfitRange', '—');
+    set('profitTarget', call.next || 'Add 3 recent sold comps to complete the analysis.');
+  }
+}
+
 document.getElementById('buyBoxPreview').textContent = `${BuyBox.defaults.zipCode} + ${BuyBox.defaults.radiusMiles} miles · up to ${money(BuyBox.defaults.maxPrice)} · ${BuyBox.defaults.minBeds}+ beds / ${BuyBox.defaults.minBaths}+ bath`;
 // Daily shortlist links also work when Google Maps is unavailable.
+const handoff = SoldComps.parseHandoff(window.location.search);
 const openDealId = new URLSearchParams(window.location.search).get('deal');
 const prefillAddress = new URLSearchParams(window.location.search).get('address');
 if (openDealId) {
   openSavedDeal(openDealId);
+} else if (handoff.openComps) {
+  openCompsMode(handoff);
 } else if (prefillAddress) {
   document.getElementById('addressInput').value = prefillAddress;
   runScan();

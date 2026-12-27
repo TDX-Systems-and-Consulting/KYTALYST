@@ -11,7 +11,7 @@ const fixture = { address:'123 Test St, Wentzville, MO 63385',listPrice:160000,a
   rehab:{total:127000},comps:[250000,255000,260000].map((price,i)=>({addr:(125+i*2)+' Test St',price,beds:3,baths:2,sqft:1657,distance:.4+i*.2,daysOld:40+i*20,status:'Active'})) };
 const server = http.createServer((req,res) => {
   const name = new URL(req.url,'http://localhost').pathname;
-  if (!['/','/index.html','/rehab-budget.js','/deal-model.js','/design.css','/daily.html','/buy-box.js','/valuation.js','/discovery.js','/data/daily.json','/assets/hero-home.jpg'].includes(name)) {res.writeHead(404).end();return;}
+  if (!['/','/index.html','/rehab-budget.js','/deal-model.js','/design.css','/daily.html','/buy-box.js','/valuation.js','/sold-comps.js','/discovery.js','/data/daily.json','/assets/hero-home.jpg'].includes(name)) {res.writeHead(404).end();return;}
   res.setHeader('Content-Type', name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.json') ? 'application/json' : name.endsWith('.jpg') ? 'image/jpeg' : 'text/html');
   res.end(fs.readFileSync(path.join(root,name==='/'?'index.html':name.slice(1))));
 });
@@ -59,6 +59,7 @@ const server = http.createServer((req,res) => {
       await page.setViewportSize({width:390,height:844});
     }
     assert.equal(await page.locator('#addressInput').isVisible(),true,'manual field remains when Maps fails');
+    assert.equal(await page.locator('#useMyCompsBtn').isVisible(),true);
     await scan();await page.locator('#hipshotInput').waitFor();
     assert.equal(await text('#projectedProfit'),'—');
     await page.locator('#hipshotInput').fill('30000');
@@ -150,6 +151,16 @@ const server = http.createServer((req,res) => {
     await page.waitForFunction(()=>document.getElementById('statusLine').textContent.includes('Scan failed'));
     assert.equal(await page.locator('#resultsWrap').innerText(),'');
     assert.match(await text('#statusLine'),/No sample data/);
+    assert.equal(await page.locator('#scanFallbackBtn').isVisible(),true);
+    await page.locator('#scanFallbackBtn').click();
+    await page.locator('#compsWorkspace').waitFor();
+    assert.equal(await page.locator('#compsAddress').inputValue(),'999 Fail St, MO');
+    await page.goto(origin+'/?address=3904%20Walsh%20Street%2C%20St.%20Louis%2C%20MO%2063116&rehabLow=75000&rehabHigh=90000&sqft=1015&mode=comps');
+    await page.locator('#compsWorkspace').waitFor();
+    assert.equal(await page.locator('#compsRehabLow').inputValue(),'75000');
+    assert.equal(await page.locator('#compsRehabHigh').inputValue(),'90000');
+    assert.match(await text('#compsHipshotSection'),/not a bid/);
+    await page.goto(origin);
     assert.equal(await page.locator('#scanBtn').isEnabled(),true);
     await page.goto(origin+'/daily.html');
     await page.waitForFunction(()=>{
