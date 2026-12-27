@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname,'..');
 const fixture = { address:'123 Test St, Wentzville, MO 63385',listPrice:160000,arv:999999,
   sqft:1657,yearBuilt:2004,listingStatus:'Active',rehabTier:'heavy',distressSignals:['as-is'],
-  rehab:{total:127000},comps:[250000,255000,260000].map((price,i)=>({addr:(125+i*2)+' Test St',price,beds:3,baths:2,sqft:1657})) };
+  rehab:{total:127000},comps:[250000,255000,260000].map((price,i)=>({addr:(125+i*2)+' Test St',price,beds:3,baths:2,sqft:1657,distance:.4+i*.2,daysOld:40+i*20,status:'Active'})) };
 const server = http.createServer((req,res) => {
   const name = new URL(req.url,'http://localhost').pathname;
   if (!['/','/index.html','/rehab-budget.js','/deal-model.js','/design.css','/daily.html','/buy-box.js','/valuation.js','/discovery.js','/data/daily.json','/assets/hero-home.jpg'].includes(name)) {res.writeHead(404).end();return;}

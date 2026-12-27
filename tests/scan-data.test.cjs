@@ -1,7 +1,7 @@
 // Owner, sale history, listing-agent and starting-price rules in the scanner.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { ownerAndSales, listingInfo, startingPrice, cleanPhone } = require('../functions/index.js')._test;
+const { ownerAndSales, listingInfo, startingPrice, cleanPhone, compsForScan, subjectFacts } = require('../functions/index.js')._test;
 
 const record = {
   lastSaleDate: '2026-07-18T00:00:00.000Z', lastSalePrice: 295000, ownerOccupied: true,
@@ -36,4 +36,16 @@ test('listing agent, office and MLS details are passed through with clean phone 
   assert.equal(info.mlsNumber, '123456'); assert.equal(info.listedDate, '2026-11-01'); assert.equal(info.daysOnMarket, 28);
   assert.equal(listingInfo(null), null);
   assert.equal(cleanPhone(''), null);
+});
+
+test('comps keep distance, age and status, and never claim a sold date', () => {
+  const [c] = compsForScan([{ formattedAddress: '2 Comp St', price: 200000, squareFootage: 1400, distance: 6.2, daysOld: 400, correlation: 0.9, status: 'Inactive', propertyType: 'Single Family', listedDate: '2026-01-02T00:00:00Z' }, { price: 0 }]);
+  assert.equal(c.distance, 6.2); assert.equal(c.daysOld, 400); assert.equal(c.status, 'Inactive'); assert.equal(c.listedDate, '2026-01-02');
+  assert.equal('soldDate' in c, false);
+  assert.deepEqual(compsForScan(undefined), []);
+});
+test('an off-market house uses its real size; an unknown size stays unknown', () => {
+  assert.equal(subjectFacts(null, { subjectProperty: { squareFootage: 2400, bedrooms: 4 } }, null).sqft, 2400);
+  assert.equal(subjectFacts(null, {}, { squareFootage: 980, yearBuilt: 1951 }).sqft, 980);
+  assert.equal(subjectFacts(null, {}, null).sqft, null);
 });

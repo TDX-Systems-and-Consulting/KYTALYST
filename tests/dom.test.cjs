@@ -8,7 +8,7 @@ const context=vm.createContext({document:window.document,window:{location:{searc
   localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},console:{warn(){}},setTimeout:f=>f(),
   fetch:async(url,opts)=>({ok:mode!=='error',status:mode==='error'?500:200,json:async()=>mode==='error'?{error:'Unavailable'}:
     {address:JSON.parse(opts.body).address,listPrice:mode==='fsbo'?0:160000,arv:mode==='fsbo'?0:999999,listingNotFound:mode==='fsbo',
-      sqft:1657,yearBuilt:2004,listingStatus:'Active',rehabTier:'heavy',distressSignals:['as-is'],rehab:{total:127000},comps:mode==='fsbo'?[]:[{addr:'125 Test St',price:250000,sqft:1657},{addr:'127 Test St',price:255000,sqft:1657},{addr:'129 Test St',price:260000,sqft:1657}]}})});
+      sqft:1657,yearBuilt:2004,listingStatus:'Active',rehabTier:'heavy',distressSignals:['as-is'],rehab:{total:127000},comps:mode==='fsbo'?[]:[[125,250000],[127,255000],[129,260000]].map(([n,price])=>({addr:n+' Test St',price,sqft:1657,distance:.4,daysOld:mode==='old'?300:40}))}})});
 // Saved assumptions load from storage: start in the original all-cash, no-holding model.
 values.set('kytalyst-assumptions-v1',JSON.stringify({financing:'cash',monthlyHolding:0}));
 for(const file of ['deal-model.js','buy-box.js','valuation.js','rehab-budget.js'])vm.runInContext(fs.readFileSync(file,'utf8'),context);
@@ -34,6 +34,12 @@ function hipshot(amount){
   hipshot('');assert.equal(el('projectedProfit').textContent,'—');assert.equal(el('hipshotLow').textContent,'—');
   hipshot(-1);assert.equal(el('projectedProfit').textContent,'—');assert.match(el('budgetError').textContent,/zero or greater/);
   hipshot(0);assert.equal(el('projectedProfit').textContent,'$63,263');
+  // The call: an estimate must hold at the low comp; weak comps never say deal; only a confirmed value is firm.
+  const word=()=>el('verdictWord').textContent;
+  hipshot(20000);assert.equal(word(),'LIKELY DEAL');hipshot(31000);assert.equal(word(),'TOO CLOSE TO CALL');hipshot(60000);assert.equal(word(),'NO DEAL');
+  mode='old';await scan('310 Old Comps St');hipshot(20000);assert.equal(word(),'NOT ENOUGH INFO');assert.match(el('valueStrength').textContent,/six months/);
+  el('arvConfirmed').checked=true;run('applyAnalysisInputs()');assert.equal(word(),'DEAL');
+  el('arvConfirmed').checked=false;value('analysisArv',400000);run('applyAnalysisInputs()');assert.equal(word(),'CONFIRM THE VALUE');
   mode='fsbo';await scan('200 Off Market St');value('fsboPriceInput',100000);run('applyFSBOPrice()');
   hipshot(10000);assert.equal(el('projectedProfit').textContent,'—');
   value('analysisArv',200000);run('applyAnalysisInputs()');assert.equal(el('projectedProfit').textContent,'$66,000');

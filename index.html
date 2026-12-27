@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Yellowtail&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="design.css?v=hipshot-upgrade-1">
+<link rel="stylesheet" href="design.css?v=comps-2">
 <script>
   (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({
     key: "AIzaSyBBJGJy8fxsb5C63eCXQnq1MN14OX8D5-0",
@@ -85,7 +85,7 @@
 <script src="auth-ui.js?v=accounts-1"></script>
 <script src="deal-model.js?v=model-1"></script>
 <script src="buy-box.js?v=model-1"></script>
-<script src="valuation.js?v=discovery-1"></script>
+<script src="valuation.js?v=comps-2"></script>
 <script src="rehab-budget.js?v=model-1"></script>
 <script>
 // --- Light/Dark theme toggle (same pattern as JOBSpan) ---
@@ -213,10 +213,16 @@ function applyAnalysisInputs(){
     lastScanData.listPrice = Number(listPrice);
     lastScanData.arv = Number(arv);
     lastScanData.arvOverridden = Number(arv) !== lastScanData.valuation?.arv;
+    lastScanData.arvConfirmed = document.getElementById('arvConfirmed').checked;
     refreshDealMetrics();
     queueDealSync();
     document.getElementById('analysisError').textContent = '';
   } catch(err){ document.getElementById('analysisError').textContent = err.message; }
+}
+function valueConfirmed(d){ return !!(d.arvConfirmed || (d.arvOverridden && d.arvConfirmed === undefined)); }
+function dealVerdict(rehabTotal){
+  const at = arv => RehabBudget.evaluate({listPrice:lastScanData.listPrice,arv,rehabTotal,assumptions:dealAssumptions}).isDeal;
+  return Valuation.verdict({value:lastScanData.arv,confirmed:valueConfirmed(lastScanData),overridden:!!lastScanData.arvOverridden,valuation:lastScanData.valuation,meetsTarget:at});
 }
 function refreshDealMetrics(){
   let range = null;
@@ -226,9 +232,11 @@ function refreshDealMetrics(){
     if (hipshotSaved) deal = RehabBudget.evaluate({listPrice:lastScanData.listPrice,arv:lastScanData.arv,rehabTotal:range.amount,assumptions:dealAssumptions});
   } catch (_) {}
   const overRehabCap = !!(deal && range.amount > BuyBox.defaults.maxRehab);
-  if (overRehabCap) deal.isDeal = false;
-  document.getElementById('verdictBanner').className = 'verdict-banner ' + (deal ? (deal.isDeal ? 'deal' : 'nodeal') : 'pending');
-  document.getElementById('verdictWord').textContent = deal ? (overRehabCap ? 'REHAB OVER CAP' : deal.isDeal ? 'DEAL' : 'NO DEAL') : (range ? (hipshotSaved ? 'ENTER PRICE / ARV' : 'SAVE HIPSHOT') : 'HIPSHOT NEEDED');
+  const call = deal ? (overRehabCap ? {code:'nodeal',label:'REHAB OVER CAP',isDeal:false,next:'The rehab is more than your buy box allows.'} : dealVerdict(range.amount)) : null;
+  if (deal) deal.isDeal = call.isDeal;
+  document.getElementById('verdictBanner').className = 'verdict-banner ' + (call ? call.code : 'pending');
+  document.getElementById('verdictWord').textContent = call ? call.label : (range ? (hipshotSaved ? 'ENTER PRICE / ARV' : 'SAVE HIPSHOT') : 'HIPSHOT NEEDED');
+  document.getElementById('verdictReason').textContent = call ? call.next : '';
   document.getElementById('projectedProfit').textContent = deal ? money(deal.projectedProfit) : '—';
   document.getElementById('metricRehab').textContent = range ? (hipshotSaved ? formatCost(range.amount) : 'Save Hipshot') : 'Enter Hipshot';
   document.getElementById('metricMao').textContent = deal ? money(deal.mao) : '—';
@@ -551,12 +559,12 @@ function currentDealResults(){
     const range = RehabBudget.hipshot(hipshotAmount);
     if (!hipshotSaved) return null;
     const d = RehabBudget.evaluate({listPrice:lastScanData.listPrice,arv:lastScanData.arv,rehabTotal:range.amount,assumptions:dealAssumptions});
-    return {projectedProfit:d.projectedProfit,mao:d.mao,cashNeeded:d.cashNeeded,returnOnCash:d.returnOnCash,totalCost:d.totalCost,isDeal:d.isDeal};
+    return {projectedProfit:d.projectedProfit,mao:d.mao,cashNeeded:d.cashNeeded,returnOnCash:d.returnOnCash,totalCost:d.totalCost,isDeal:range.amount <= BuyBox.defaults.maxRehab && dealVerdict(range.amount).isDeal};
   } catch (_) { return null; }
 }
 function dealSnapshot(){
   const d = lastScanData;
-  const scanKeys = ['address','listPrice','arv','providerEstimate','sqft','yearBuilt','beds','baths','propertyType','listingStatus','listingNotFound','_isFSBO','rehabTier','distressSignals','comps','valuation','agentName','officeName','agentPhone','agentEmail','priceSource','owner','lastSale','saleHistory','listingInfo'];
+  const scanKeys = ['address','listPrice','arv','providerEstimate','sqft','yearBuilt','beds','baths','propertyType','listingStatus','listingNotFound','_isFSBO','rehabTier','distressSignals','comps','valuation','arvConfirmed','agentName','officeName','agentPhone','agentEmail','priceSource','owner','lastSale','saleHistory','listingInfo'];
   const scan = {};
   scanKeys.forEach(k => { if (d[k] !== undefined) scan[k] = d[k]; });
   scan.listPrice = d.scanListPrice ?? d.listPrice;
@@ -606,6 +614,7 @@ async function restoreSavedDeal(data){
   }
   if (saved.purchasePrice && saved.scan && Number(saved.purchasePrice) !== Number(saved.scan.listPrice)) data.listPrice = Number(saved.purchasePrice);
   if (saved.arvOverridden && saved.arv) { data.arv = Number(saved.arv); data.arvOverridden = true; }
+  if (saved.scan && saved.scan.arvConfirmed !== undefined && Number(saved.arv) === Number(data.arv)) data.arvConfirmed = saved.scan.arvConfirmed;
   return saved;
 }
 async function openSavedDeal(id){
@@ -828,6 +837,7 @@ function renderResults(){
     ? `<div style="margin-top:6px; display:inline-block; padding:3px 10px; background:rgba(181,101,47,0.18); border:1px solid var(--copper); border-radius:5px; font-family:var(--mono); font-size:10px; letter-spacing:0.8px; color:var(--copper-bright);">FSBO / OFF-MARKET</div>`
     : '';
 
+  const valueRange = Valuation.range(data.valuation);
   const analysisInputs = `
     <section class="section inputs-section">
       <div class="section-head"><span><i class="section-number">01</i> Set the numbers</span><span class="section-tag">Your assumptions</span></div>
@@ -836,6 +846,7 @@ function renderResults(){
         <label>Purchase price ($)<input id="analysisPrice" type="number" min="1" step="0.01" value="${Number(data.listPrice) || 0}"></label>
         <label>Estimated ARV · optional override ($)<input id="analysisArv" type="number" min="1" step="0.01" value="${Number(data.arv) || 0}"></label>
       </div>
+      <label class="confirm-value"><input id="arvConfirmed" type="checkbox" ${valueConfirmed(data) ? 'checked' : ''} onchange="applyAnalysisInputs()"> <span>I checked this value against sold, fixed-up homes (your agent can pull these).</span></label>
       <button class="budget-btn secondary" onclick="applyAnalysisInputs()">Update analysis inputs</button>
       <div id="analysisError" class="budget-error" role="alert"></div>
       <details class="assumptions"><summary>Valuation notes</summary><p>ARV is the median of 3 comp listing prices adjusted to the subject’s square footage. Renovated condition and sold prices are not verified. Financing, holding and selling costs come from your deal assumptions below the breakdown. Income taxes on the profit are not included.</p></details>
@@ -857,6 +868,7 @@ function renderResults(){
           ${!data._isFSBO ? `<span class="status-badge ${data.listingStatus === 'Active' ? 'active' : 'inactive'}">${data.listingStatus === 'Active' ? 'Active on Market' : escapeHtml(data.listingStatus)}</span>` : ''}
           ${data.priceSource === 'inactiveListing' && data.listingInfo && data.listingInfo.removedDate ? `<span class="status-badge inactive" id="likelySoldBadge">Likely sold · ${escapeHtml(fmtDate(data.listingInfo.removedDate))}</span>` : ''}
         </div>
+        <p class="budget-note" id="verdictReason" role="status"></p>
         <div class="deal-tools">
           ${window.KytAccount && window.KytAccount.enabled ? `<label class="deal-status-label">Deal status<select id="dealStatus" onchange="setDealStatus(this.value)">${DEAL_STATUSES.map(([v,l])=>`<option value="${v}" ${(data.dealStatus||'analyzing')===v?'selected':''}>${l}</option>`).join('')}</select></label>` : ''}
           <button type="button" class="budget-btn secondary export-btn" onclick="exportDealPdf()">Export PDF</button>
@@ -871,7 +883,7 @@ function renderResults(){
       <div class="metric-cell"><span class="lbl">ARV</span><span class="val" id="metricArv">${money(data.arv)}</span></div>
       <div class="metric-cell"><span class="lbl">Rehab budget</span><span class="val" id="metricRehab">Draft</span></div>
       <div class="metric-cell"><span class="lbl">Max Offer (MAO)</span><span class="val" id="metricMao">—</span></div>
-      <div class="metric-cell"><span class="lbl">Sqft</span><span class="val">${(data.sqft || 0).toLocaleString()}</span></div>
+      <div class="metric-cell"><span class="lbl">Sqft</span><span class="val">${data.sqft ? data.sqft.toLocaleString() : '—'}</span></div>
       <div class="metric-cell"><span class="lbl">Year Built</span><span class="val">${data.yearBuilt || "—"}</span></div>
     </div>
 
@@ -890,19 +902,23 @@ function renderResults(){
     </section>
 
     <section class="section comps-section">
-      <div class="section-head"><span>Nearby perspective</span><span class="section-tag">3 comps · automatic ARV</span></div>
-      <p class="budget-note">${data.valuation?.arv ? `ARV: ${money(data.valuation.arv)} = median of the three size-adjusted values below. Based on listing prices; renovated condition is unverified.` : escapeHtml(data.valuation?.reason||'Three usable comps are needed to calculate ARV.')}</p>
+      <div class="section-head"><span>What the value is based on</span><span class="section-tag">3 comps · automatic ARV</span></div>
+      <p class="budget-note">${data.valuation?.arv ? `Estimated at ${money(data.valuation.arv)}, the middle of three homes adjusted to this size.${valueRange ? ` They range from ${money(valueRange.low)} to ${money(valueRange.high)}.` : ''}` : escapeHtml(data.valuation?.reason||'Three usable comps are needed to calculate ARV.')}</p>
+      ${data.valuation?.strength ? `<p class="budget-note" id="valueStrength"><strong>${data.valuation.strength === 'weak' ? 'Weak evidence.' : 'Fair evidence.'}</strong> ${data.valuation.strengthReasons.map(escapeHtml).join(' ')}</p>` : ''}
       <div class="comps-grid">${(data.comps && data.comps.length) ? data.comps.map((c,i) => {
         const details = [
           c.beds ? `${c.beds}bd` : null,
           c.baths ? `${c.baths}ba` : null,
           c.sqft ? `${c.sqft.toLocaleString()}sf` : null,
+          c.distance != null ? `${Number(c.distance).toFixed(1)} mi away` : null,
+          c.daysOld != null ? `seen ${Number(c.daysOld)} days ago` : null,
+          c.status && c.status !== 'Not supplied' ? (c.status === 'Active' ? 'for sale now' : 'off market') : null,
         ].filter(Boolean).join(' · ');
         return `<article class="comp-row">
           <img src="${svUrl(c.addr)}" alt="" class="comp-photo" loading="lazy" onerror="this.style.display='none'">
           <div class="comp-description">
             <div class="comp-addr"><span class="comp-index">Comp ${i+1}</span>${escapeHtml(c.addr)}</div>
-            ${details ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">${details}</div>` : ''}
+            ${details ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(details)}</div>` : ''}
           </div>
           <span class="comp-price">${money(c.price)} <small>listing price</small></span><p class="comp-adjusted">${c.adjustedValue ? money(c.adjustedValue)+' at subject size' : 'Size adjustment unavailable'}</p>
         </article>`;

@@ -75,7 +75,6 @@ Output exactly this JSON structure and nothing else:
 function estimateRehab(sqft, yearBuilt, rehabTier) {
   const currentYear = new Date().getFullYear();
   const age = currentYear - (yearBuilt || currentYear - 40);
-  const sqftUsed = sqft || 1600;
 
   // $/sqft base rate keyed to the distress signal already detected from the
   // listing text via Claude above -- this is the actual fix. Previously this
@@ -88,7 +87,7 @@ function estimateRehab(sqft, yearBuilt, rehabTier) {
   const RATE_BY_TIER = { none: 15, light: 30, heavy: 60 };
   const perSqft = RATE_BY_TIER[rehabTier] || RATE_BY_TIER.none;
 
-  let base = sqftUsed * perSqft;
+  let base = sqft * perSqft;
 
   // Age adds systems risk (HVAC/electrical/plumbing/roof) on top of
   // whatever the cosmetic/distress-tier rate already covers -- an older
@@ -105,7 +104,6 @@ function estimateRehab(sqft, yearBuilt, rehabTier) {
   };
 }
 
-// Filter and score comps for similarity to subject property
 // --- Owner, sale history and listing-agent details ---------------------------
 const isoDay = d => (d ? String(d).slice(0, 10) : null);
 function cleanPhone(p) {
@@ -165,71 +163,36 @@ function startingPrice(listing, lastSale) {
   return { price: Number(listing?.price) || 0, source: listing ? 'inactiveListing' : 'none' };
 }
 
-function filterComps(comparables, subjectSqft, subjectBeds, subjectBaths) {
-  if (!comparables || comparables.length === 0) return [];
-
-  const scored = comparables
-    .filter(c => c.price && c.price > 0)
-    .map(c => {
-      let score = 0;
-      const cSqft = c.squareFootage || c.squareFeet || 0;
-      const cBeds = c.bedrooms || 0;
-      const cBaths = c.bathrooms || 0;
-
-      // Sqft similarity — penalize if more than 25% off
-      if (subjectSqft && cSqft) {
-        const sqftDiff = Math.abs(cSqft - subjectSqft) / subjectSqft;
-        if (sqftDiff <= 0.10) score += 40;
-        else if (sqftDiff <= 0.20) score += 25;
-        else if (sqftDiff <= 0.30) score += 10;
-        else score -= 20; // too different
-      }
-
-      // Bedroom match
-      if (subjectBeds && cBeds) {
-        if (cBeds === subjectBeds) score += 30;
-        else if (Math.abs(cBeds - subjectBeds) === 1) score += 10;
-        else score -= 15;
-      }
-
-      // Bathroom match
-      if (subjectBaths && cBaths) {
-        if (Math.abs(cBaths - subjectBaths) <= 0.5) score += 20;
-        else if (Math.abs(cBaths - subjectBaths) <= 1) score += 5;
-        else score -= 10;
-      }
-
-      // Recency — prefer sales within 6 months
-      if (c.listedDate || c.soldDate) {
-        const saleDate = new Date(c.soldDate || c.listedDate);
-        const monthsAgo = (Date.now() - saleDate) / (1000 * 60 * 60 * 24 * 30);
-        if (monthsAgo <= 3) score += 15;
-        else if (monthsAgo <= 6) score += 8;
-      }
-
-      return { ...c, _score: score };
-    })
-    .sort((a, b) => b._score - a._score);
-
-  // Take top candidates then remove price outliers
-  const candidates = scored.slice(0, 10);
-  if (candidates.length < 2) return candidates.slice(0, 3);
-
-  const prices = candidates.map(c => c.price).sort((a, b) => a - b);
-  const median = prices[Math.floor(prices.length / 2)];
-  const filtered = candidates.filter(c => {
-    const pctOff = Math.abs(c.price - median) / median;
-    return pctOff <= 0.20; // drop anything more than 20% from median
-  });
-
-  return (filtered.length >= 2 ? filtered : candidates).slice(0, 3).map(c => ({
-    addr: c.formattedAddress || c.addressLine1 || 'Comp',
-    price: c.price || 0,
-    sqft: c.squareFootage || c.squareFeet || null,
-    beds: c.bedrooms || null,
-    baths: c.bathrooms || null,
-    soldDate: c.soldDate || c.listedDate || null,
-  }));
+/**
+ * Pass the provider's comparables through with everything needed to judge them.
+ * Choosing and grading comps happens in one place: valuation.js. These are listing
+ * prices, not recorded sales, so no field here may be called a sold price or date.
+ */
+function compsForScan(comparables) {
+  return (Array.isArray(comparables) ? comparables : [])
+    .filter(c => c && Number(c.price) > 0)
+    .slice(0, 25)
+    .map(c => ({
+      addr: c.formattedAddress || c.addressLine1 || null,
+      price: Number(c.price),
+      sqft: Number(c.squareFootage || c.squareFeet) || null,
+      beds: Number(c.bedrooms) || null,
+      baths: Number(c.bathrooms) || null,
+      propertyType: c.propertyType || null,
+      yearBuilt: Number(c.yearBuilt) || null,
+      status: c.status || null,
+      distance: Number.isFinite(c.distance) ? c.distance : null,
+      daysOld: Number.isFinite(c.daysOld) ? c.daysOld : null,
+      correlation: Number.isFinite(c.correlation) ? c.correlation : null,
+      listedDate: isoDay(c.listedDate)
+    }));
+}
+/** Size, beds, baths, year and type from the listing, the valuation or county records. Unknown stays null. */
+function subjectFacts(listing, avm, record) {
+  const sources = [listing, avm && avm.subjectProperty, avm, record];
+  const pick = k => { for (const s of sources) if (s && s[k]) return s[k]; return null; };
+  return { sqft: Number(pick('squareFootage')) || null, yearBuilt: Number(pick('yearBuilt')) || null,
+    beds: Number(pick('bedrooms')) || null, baths: Number(pick('bathrooms')) || null, propertyType: pick('propertyType') };
 }
 
 http('kytalystScan', async (req, res) => {
@@ -291,7 +254,7 @@ http('kytalystScan', async (req, res) => {
 
     // --- AVM / comps (always) and the county property record (owner + sales), in parallel ---
     const [avmRes, recordRes] = await Promise.all([
-      fetch(`https://api.rentcast.io/v1/avm/value?address=${encodedAddr}`, { headers: rentcastHeaders }),
+      fetch(`https://api.rentcast.io/v1/avm/value?address=${encodedAddr}&compCount=20`, { headers: rentcastHeaders }),
       fetch(`https://api.rentcast.io/v1/properties?address=${encodedAddr}&limit=1`, { headers: rentcastHeaders })
         .catch(() => null)
     ]);
@@ -306,15 +269,11 @@ http('kytalystScan', async (req, res) => {
     const { owner, lastSale, saleHistory } = ownerAndSales(record);
     const start = startingPrice(listing, lastSale);
 
-    const sqft = listing?.squareFootage || avmData?.squareFootage || 1500;
-    const yearBuilt = listing?.yearBuilt || avmData?.yearBuilt || null;
-    const beds = listing?.bedrooms || avmData?.bedrooms || null;
-    const baths = listing?.bathrooms || avmData?.bathrooms || null;
+    const { sqft, yearBuilt, beds, baths, propertyType } = subjectFacts(listing, avmData, record);
     const listPrice = listingNotFound ? 0 : start.price;
     const arv = avmData.price || 0;
 
-    // Filter comps by similarity — beds, baths, sqft, price outlier removal
-    const comps = filterComps(avmData.comparables, sqft, beds, baths);
+    const comps = compsForScan(avmData.comparables);
 
     // --- Distress signals ---
     let distress = { distress_detected: false, distress_signals: [], rehab_tier: 'none', confidence: 'low' };
@@ -340,7 +299,8 @@ http('kytalystScan', async (req, res) => {
       }
     }
 
-    const rehab = estimateRehab(sqft, yearBuilt, distress.rehab_tier);
+    // No size on file means no rehab guess either.
+    const rehab = sqft ? estimateRehab(sqft, yearBuilt, distress.rehab_tier) : null;
 
     res.status(200).json({
       address,
@@ -348,6 +308,7 @@ http('kytalystScan', async (req, res) => {
       yearBuilt,
       beds,
       baths,
+      propertyType,
       listPrice,
       arv,
       listingNotFound,
@@ -378,4 +339,4 @@ http('kytalystScan', async (req, res) => {
 });
 
 // Exposed for unit tests only.
-module.exports._test = { ownerAndSales, listingInfo, startingPrice, cleanPhone };
+module.exports._test = { ownerAndSales, listingInfo, startingPrice, cleanPhone, compsForScan, subjectFacts };
