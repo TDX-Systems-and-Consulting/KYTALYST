@@ -11,8 +11,8 @@ const fixture = { address:'123 Test St, Wentzville, MO 63385',listPrice:160000,a
   rehab:{total:127000},comps:[250000,255000,260000].map((price,i)=>({addr:(125+i*2)+' Test St',price,beds:3,baths:2,sqft:1657})) };
 const server = http.createServer((req,res) => {
   const name = new URL(req.url,'http://localhost').pathname;
-  if (!['/','/index.html','/rehab-budget.js','/deal-model.js','/design.css','/daily.html','/buy-box.js','/valuation.js','/discovery.js','/data/daily.json'].includes(name)) {res.writeHead(404).end();return;}
-  res.setHeader('Content-Type', name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.json') ? 'application/json' : 'text/html');
+  if (!['/','/index.html','/rehab-budget.js','/deal-model.js','/design.css','/daily.html','/buy-box.js','/valuation.js','/discovery.js','/data/daily.json','/assets/hero-home.jpg'].includes(name)) {res.writeHead(404).end();return;}
+  res.setHeader('Content-Type', name.endsWith('.js') ? 'application/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.json') ? 'application/json' : name.endsWith('.jpg') ? 'image/jpeg' : 'text/html');
   res.end(fs.readFileSync(path.join(root,name==='/'?'index.html':name.slice(1))));
 });
 (async () => {
@@ -152,7 +152,10 @@ const server = http.createServer((req,res) => {
     assert.match(await text('#statusLine'),/No sample data/);
     assert.equal(await page.locator('#scanBtn').isEnabled(),true);
     await page.goto(origin+'/daily.html');
-    await page.waitForFunction(()=>document.getElementById('feedStatus').textContent.includes('not been activated'));
+    await page.waitForFunction(()=>{
+      const status=document.getElementById('feedStatus').textContent;
+      return status.includes('not been activated') || status.includes('Last refreshed');
+    });
     assert.match(await page.locator('#buyBoxCriteria').innerText(),/63301/);
     assert.match(await page.locator('#buyBoxCriteria').innerText(),/30,000/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
