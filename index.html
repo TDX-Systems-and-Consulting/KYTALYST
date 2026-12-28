@@ -233,6 +233,7 @@ function dealVerdict(rehabTotal){
   return Valuation.verdict({value:lastScanData.arv,confirmed:valueConfirmed(lastScanData),overridden:!!lastScanData.arvOverridden,valuation:lastScanData.valuation,meetsTarget:at});
 }
 function refreshDealMetrics(){
+  if (document.getElementById('compsWorkspace')) return updateCompsResults();
   let range = null;
   let deal = null;
   try {
@@ -1120,6 +1121,7 @@ function renderCompsWorkspace(){
         <div class="metric-cell"><span class="lbl">Sq ft</span><span class="val" id="compsSqftOut">—</span></div>
         <div class="metric-cell"><span class="lbl">Profit range</span><span class="val" id="compsProfitRange">—</span></div>
       </div>
+      ${renderAssumptions()}
     </div>`;
   updateCompsResults();
 }

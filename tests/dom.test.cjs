@@ -64,5 +64,10 @@ function hipshot(amount){
   d.querySelectorAll('.sold-comp-row')[2].querySelector('[data-comp="include"]').checked=false;
   run('refreshCompsDeal()');
   assert.equal(el('verdictWord').textContent,'NOT ENOUGH COMPS YET');
+  // Hipshot Pro: each user can change the profit target and costs, and the answer follows.
+  mode='normal';run("openCompsMode({address:'9 Own Numbers St',sqft:'1500',askingPrice:'100000',rehabLow:'60000',rehabHigh:'75000',comps:[[260000,1500],[262000,1500],[258000,1500]].map(([soldPrice,sqft],i)=>({address:i+' A St',soldPrice,sqft,soldDate:new Date(Date.now()-30*864e5).toISOString().slice(0,10),source:'Agent / MLS',include:true}))})");
+  const before=el('metricMao').textContent;value('as_targetProfit',60000);run('saveAssumptions()');
+  assert.equal(el('assumptionsError').textContent,'');assert.notEqual(el('metricMao').textContent,before,'max offer follows the new profit target');
+  run('resetAssumptions()');assert.ok(el('metricMao').textContent.startsWith('$'));
   console.log('DOM checks passed: Hipshot range, base-budget profit, live edits, persistence, property isolation, cleared/invalid/zero input, FSBO, hard money assumptions, failed scan, use-my-comps.');
 })().catch(e=>{console.error(e);process.exitCode=1});
