@@ -718,3 +718,4 @@ input[type=date]{min-width:0;max-width:100%;background:rgba(7,8,15,.72);border:1
 .hip-pro .hip-script{font-size:30px;line-height:1.1;padding-right:4px}
 .hip-pro>span{font-size:15px;letter-spacing:3px}
 @media print{.hip-pro .hip-script{text-shadow:none}}
+.buy-box-preview[hidden]{display:none}

@@ -21,7 +21,7 @@
 
   <header class="topbar">
     <a class="brand" href="./" aria-label="Hipshot Pro home">
-      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 24V10l8-5 8 5v14l-8 5z"/><path d="M12 11v12m1-6 8-6m-8 6 8 6"/></svg></span>
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 24V10l8-5 8 5v14l-8 5z"/><path d="M12 11v12m8-12v12m-8-6h8"/></svg></span>
       <span><span class="wordmark hip-pro"><em class="hip-script">Hipshot</em> <span>PRO</span></span><span class="tagline">A JTXD investment workspace</span></span>
     </a>
     <div class="nav-actions"><a class="daily-nav" href="daily.html">Daily matches ↗</a><span class="workspace-label"><i></i> Deal workspace</span><span id="accountSlot" class="account-slot"></span><button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">☀ Light</button></div>
@@ -32,12 +32,12 @@
     <div class="intro-copy">
       <div class="eyebrow"><span></span> See the potential. Know the numbers.</div>
       <h1 id="introTitle">Find the <em>upside.</em></h1>
-      <p>Turn a property into a clearer decision.<br> One address. Your rehab budget. The full picture.</p>
-      <a class="hero-discovery" href="daily.html">Find properties in my buy box <span>↗</span></a><p id="buyBoxPreview" class="buy-box-preview"></p>
+      <p>Turn a property into a clearer decision.<br> Your Hipshot. Three sold comps. A clear answer.</p>
+      <a class="hero-discovery" id="heroStart" href="#compsWorkspace" onclick="event.preventDefault();openCompsMode();document.getElementById('compsWorkspace').scrollIntoView({behavior:'smooth'})">Analyze a deal <span>→</span></a><p id="buyBoxPreview" class="buy-box-preview" hidden></p>
       <div class="intro-caption"><span class="caption-rule"></span> Built for the way investors think.</div>
     </div>
     <figure class="hero-showcase" aria-label="Example deal analysis preview">
-      <div class="showcase-label"><span>Example St. Louis brick home</span><span>K / 01</span></div>
+      <div class="showcase-label"><span>Example St. Louis brick home</span><span>H / 01</span></div>
       <div class="showcase-stage">
         <img class="showcase-photo" src="assets/hero-home.jpg" width="1152" height="864" alt="Twilight photograph of a St. Louis brick home used for the example deal preview">
       </div>
@@ -45,14 +45,14 @@
         <div class="showcase-metric"><span>ARV / Comps</span><strong>$248,000</strong></div>
         <div class="showcase-metric"><span>Hipshot Rehab</span><strong>$42,000</strong></div>
         <div class="showcase-metric"><span>Max Offer</span><strong>$130,000</strong></div>
-        <div class="showcase-metric is-verdict"><span>Deal Verdict</span><strong>Upside</strong></div>
+        <div class="showcase-metric is-verdict"><span>Deal Verdict</span><strong>Max offer set</strong></div>
       </div>
       <figcaption class="showcase-foot"><span><i></i> Deal analysis &amp; max offer</span><span>Example preview</span></figcaption>
     </figure>
   </section>
 
   <nav class="workflow" aria-label="Analysis progress">
-    <div id="stepScan" class="workflow-step is-current"><span>01</span><b>Find a property</b><i>Scan an address</i></div>
+    <div id="stepScan" class="workflow-step is-current"><span>01</span><b>Enter the property</b><i>Address and size</i></div>
     <div id="stepBudget" class="workflow-step"><span>02</span><b>Set your <em class="hip-script">Hipshot</em></b><i>Your rehab estimate</i></div>
     <div id="stepReview" class="workflow-step"><span>03</span><b>See the upside</b><i>Profit &amp; offer ceiling</i></div>
   </nav>
