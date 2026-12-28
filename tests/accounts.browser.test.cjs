@@ -35,7 +35,7 @@ const fixture = { priceSource: 'lastSale', lastSale: { date: '2026-07-18', price
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const scans = [];
     let openSignup = false;
-    const realConfig = fs.readFileSync(path.join(root, 'kytalyst-config.js'), 'utf8');
+    const realConfig = fs.readFileSync(path.join(root, 'kytalyst-config.js'), 'utf8').replace('scanOpen: false', 'scanOpen: true');
     await ctx.route('**/*', async route => {
       const url = route.request().url();
       if (url.startsWith(origin + '/kytalyst-config.js')) return route.fulfill({ contentType: 'application/javascript', body: openSignup ? realConfig.replace('signupOpen: false', 'signupOpen: true') : realConfig });

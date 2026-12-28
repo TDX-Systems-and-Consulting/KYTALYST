@@ -29,7 +29,7 @@ function renderDeals(){
   document.getElementById('dealsCount').textContent = deals.length ? `${deals.length} saved · ${deals.filter(d => d.results && d.results.isDeal).length} meet target` : '';
   const list = document.getElementById('dealsList');
   if (!deals.length) {
-    list.innerHTML = '<div class="feed-empty"><h2>No saved deals yet.</h2><p>Scan an address and save a Hipshot. The deal lands here automatically.</p><a class="feed-open" href="index.html">Scan a property ↗</a></div>';
+    list.innerHTML = '<div class="feed-empty"><h2>No saved deals yet.</h2><p>Saving deals to your account is coming soon.</p><a class="feed-open" href="index.html">Analyze a deal ↗</a></div>';
     return;
   }
   if (!rows.length) { list.innerHTML = '<div class="feed-empty">No deals with that status.</div>'; return; }

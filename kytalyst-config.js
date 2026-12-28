@@ -20,7 +20,11 @@ window.KYTALYST_CONFIG = {
   scanUrl: 'https://us-central1-kytalyst-ac77f.cloudfunctions.net/kytalystScan',
   emulators: null,
   // false = invite-only: no "Create account" on the site (also turn off sign-up in Firebase).
-  signupOpen: false
+  signupOpen: false,
+  // Address scan and the daily list need a paid data source. false = the main button starts
+  // an analysis with the user's own comps, and links to the daily list are hidden.
+  scanOpen: false
 };
+if (window.KYTALYST_CONFIG.scanOpen === false) document.documentElement.classList.add('no-scan');
 // Resolved by account.js once the account layer (Firebase or local mode) is ready.
 window.kytAccountReady = new Promise(resolve => { window.__kytResolveAccount = resolve; });
