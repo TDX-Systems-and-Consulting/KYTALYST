@@ -691,7 +691,7 @@ h2{margin:8px 0;font-family:var(--serif);font-size:26px;line-height:1.25;letter-
   padding:6px 12px;font:11px var(--mono);letter-spacing:.4px;color:var(--copper-bright);background:rgba(249,115,22,.08);
 }
 .strength-pill.strong{color:var(--green);border-color:rgba(134,239,172,.35);background:rgba(134,239,172,.08)}
-.strength-pill.thin,.strength-pill.stale,.strength-pill.wide{color:var(--copper-bright)}
+.strength-pill.thin,.strength-pill.stale,.strength-pill.wide,.strength-pill.size{color:var(--copper-bright)}
 .arv-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
 .arv-strip>div{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(7,8,15,.4);min-width:0}
 :root[data-theme=light] .arv-strip>div{background:var(--surface)}
@@ -713,3 +713,8 @@ input[type=date]{min-width:0;max-width:100%;background:rgba(7,8,15,.72);border:1
 @media(max-width:700px){
   .comps-workspace .section{padding:20px}
 }
+
+.hip-pro{display:flex;align-items:baseline;gap:8px}
+.hip-pro .hip-script{font-size:30px;line-height:1.1;padding-right:4px}
+.hip-pro>span{font-size:15px;letter-spacing:3px}
+@media print{.hip-pro .hip-script{text-shadow:none}}

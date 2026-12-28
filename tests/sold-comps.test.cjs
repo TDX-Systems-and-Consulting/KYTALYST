@@ -133,3 +133,22 @@ test('a single Hipshot still uses the existing ±10% range', () => {
   const rehab = Sold.rehabRange({ hipshot: 30000 });
   assert.deepEqual({ low: rehab.low, high: rehab.high, mid: rehab.mid }, { low: 27000, high: 33000, mid: 30000 });
 });
+
+test('no personal buy-box limits: a big rehab or price is judged on the numbers', () => {
+  const comps = [[600000, 2000, '2026-11-01'], [610000, 2020, '2026-10-20'], [595000, 1980, '2026-11-15']].map(([soldPrice, sqft, soldDate], i) => ({ address: i + ' Big St', soldPrice, sqft, soldDate, include: true }));
+  const r = Sold.evaluateDeal({ address: '9 Big St', sqft: 2000, listingStatus: 'listed', askingPrice: 250000, rehabLow: 118000, rehabHigh: 135000, comps, assumptions: {} }, new Date('2026-12-28T12:00:00Z'));
+  assert.equal(r.verdict.label, 'DEAL');
+});
+test('repeat, future, own-address and wrong-size comps cannot make a deal', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  const c = (address, o) => Object.assign({ address, soldPrice: 260000, sqft: 1500, soldDate: '2026-11-01', include: true }, o);
+  const run = comps => Sold.evaluateDeal({ address: '9 Test St', sqft: 1500, listingStatus: 'listed', askingPrice: 90000, rehabLow: 50000, rehabHigh: 60000, comps, assumptions: {} }, now);
+  const good = [c('1 A St'), c('2 B St', { soldPrice: 262000 }), c('3 C St', { soldPrice: 258000 })];
+  assert.equal(run(good).verdict.label, 'DEAL');
+  assert.equal(run([good[0], c('1 a st.', { soldPrice: 270000 }), good[2]]).verdict.label, 'NOT ENOUGH COMPS YET');
+  assert.equal(run([c(''), c(''), c('')]).verdict.isDeal, false);
+  assert.equal(run(good.map(x => ({ ...x, soldDate: '2027-06-01' }))).verdict.isDeal, false);
+  assert.equal(run([good[0], good[1], c('9 Test St', { soldPrice: 261000 })]).verdict.isDeal, false);
+  const big = run([good[0], good[1], c('4 D St', { soldPrice: 400000, sqft: 2300 })]);
+  assert.equal(big.verdict.isDeal, false); assert.equal(big.analysis.strength, 'size');
+});

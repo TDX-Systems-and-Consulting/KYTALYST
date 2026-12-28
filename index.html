@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KYTALYST — Find the upside</title>
+<title>Hipshot Pro — Find the upside</title>
 <meta name="description" content="Your real estate deal workspace. Scan a property, set your Hipshot rehab budget, and understand the upside.">
 <meta name="theme-color" content="#07080f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Yellowtail&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="design.css?v=comps-3">
+<link rel="stylesheet" href="design.css?v=pro-1">
 <script>
   (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({
     key: "AIzaSyBBJGJy8fxsb5C63eCXQnq1MN14OX8D5-0",
@@ -20,9 +20,9 @@
 <body>
 
   <header class="topbar">
-    <a class="brand" href="./" aria-label="KYTALYST home">
+    <a class="brand" href="./" aria-label="Hipshot Pro home">
       <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 24V10l8-5 8 5v14l-8 5z"/><path d="M12 11v12m1-6 8-6m-8 6 8 6"/></svg></span>
-      <span><span class="wordmark">KYTA<span>LYST</span></span><span class="tagline">A JTXD investment workspace</span></span>
+      <span><span class="wordmark hip-pro"><em class="hip-script">Hipshot</em> <span>PRO</span></span><span class="tagline">A JTXD investment workspace</span></span>
     </a>
     <div class="nav-actions"><a class="daily-nav" href="daily.html">Daily matches ↗</a><span class="workspace-label"><i></i> Deal workspace</span><span id="accountSlot" class="account-slot"></span><button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">☀ Light</button></div>
   </header>
@@ -44,7 +44,7 @@
       <div class="showcase-metrics">
         <div class="showcase-metric"><span>ARV / Comps</span><strong>$248,000</strong></div>
         <div class="showcase-metric"><span>Hipshot Rehab</span><strong>$42,000</strong></div>
-        <div class="showcase-metric"><span>Max Offer</span><strong>$168,000</strong></div>
+        <div class="showcase-metric"><span>Max Offer</span><strong>$130,000</strong></div>
         <div class="showcase-metric is-verdict"><span>Deal Verdict</span><strong>Upside</strong></div>
       </div>
       <figcaption class="showcase-foot"><span><i></i> Deal analysis &amp; max offer</span><span>Example preview</span></figcaption>
@@ -85,16 +85,16 @@
     <div class="empty-outline" aria-hidden="true"><span>PROPERTY VALUE <b>—</b></span><span>YOUR HIPSHOT <b>—</b></span><span>THE UPSIDE <b>—</b></span></div>
   </div>
   </main>
-  <footer class="site-footer"><span class="footer-brand">KYTALYST <i>by JTXD Systems &amp; Consulting</i></span><span>Better numbers. Clearer decisions.</span></footer>
+  <footer class="site-footer"><span class="footer-brand">Hipshot Pro <i>by JTXD Systems &amp; Consulting</i></span><span>Better numbers. Clearer decisions.</span></footer>
 
 <script src="kytalyst-config.js?v=accounts-1"></script>
-<script type="module" src="account.js?v=accounts-1"></script>
-<script src="auth-ui.js?v=accounts-1"></script>
+<script type="module" src="account.js?v=pro-1"></script>
+<script src="auth-ui.js?v=pro-1"></script>
 <script src="deal-model.js?v=model-1"></script>
 <script src="buy-box.js?v=model-1"></script>
 <script src="valuation.js?v=comps-2"></script>
 <script src="rehab-budget.js?v=model-1"></script>
-<script src="sold-comps.js?v=comps-3"></script>
+<script src="sold-comps.js?v=pro-1"></script>
 <script>
 // --- Light/Dark theme toggle (same pattern as JOBSpan) ---
 function applyTheme(theme){
@@ -655,7 +655,7 @@ async function openSavedDeal(id){
 function exportDealPdf(){
   if (!lastScanData) return;
   const title = document.title;
-  document.title = 'KYTALYST - ' + String(lastScanData.address).replace(/[\\/:*?"<>|]+/g, ' ');
+  document.title = 'Hipshot Pro - ' + String(lastScanData.address).replace(/[\\/:*?"<>|]+/g, ' ');
   window.print();
   setTimeout(() => { document.title = title; }, 500);
 }
@@ -872,7 +872,7 @@ function renderResults(){
 
   const wrap = document.getElementById('resultsWrap');
   wrap.innerHTML = `
-    <div class="print-header" aria-hidden="true"><strong>KYTALYST deal sheet</strong><span>${escapeHtml(new Date().toLocaleDateString('en-US',{dateStyle:'long'}))}</span></div>
+    <div class="print-header" aria-hidden="true"><strong>Hipshot Pro deal sheet</strong><span>${escapeHtml(new Date().toLocaleDateString('en-US',{dateStyle:'long'}))}</span></div>
     <section id="verdictBanner" class="verdict-banner pending" aria-label="Deal overview">
       <div class="property-summary">
         <div class="section-kicker">Property / opportunity overview</div>
@@ -1058,7 +1058,7 @@ function renderCompsWorkspace(){
       </section>
       <section class="section hipshot-section" id="compsHipshotSection">
         <div class="section-head"><span><i class="section-number">02</i> Your <em class="hip-script">Hipshot</em></span><span class="section-tag">Ballpark estimate, not a bid</span></div>
-        <p class="budget-note">Enter a Hipshot rehab range, or a single Hipshot amount and KYTALYST will show the usual ±10% range. The conservative check uses the high Hipshot.</p>
+        <p class="budget-note">Enter a Hipshot rehab range, or a single Hipshot amount and Hipshot Pro will show the usual ±10% range. The conservative check uses the high Hipshot.</p>
         <div class="budget-grid">
           <label>Hipshot rehab low ($)<input id="compsRehabLow" type="number" min="0" step="1" value="${escapeHtml(d.rehabLow)}" oninput="refreshCompsDeal()"></label>
           <label>Hipshot rehab high ($)<input id="compsRehabHigh" type="number" min="0" step="1" value="${escapeHtml(d.rehabHigh)}" oninput="refreshCompsDeal()"></label>
@@ -1137,7 +1137,7 @@ function updateCompsResults(){
   set('metricArv', a.arv ? money(a.arv.mid) : '—');
   set('metricPrice', result.asking ? money(result.asking) : (compsDeal.listingStatus === 'offmarket' ? 'Not entered' : '—'));
   set('metricRehab', result.rehab ? formatCost(result.rehab.high) : '—');
-  set('metricMao', call.mao ? money(call.mao) : '—');
+  set('metricMao', call.mao > 0 ? money(call.mao) : (call.mao ? 'No offer works' : '—'));
   set('compsRehabLowOut', result.rehab ? formatCost(result.rehab.low) : '—');
   set('compsRehabHighOut', result.rehab ? formatCost(result.rehab.high) : '—');
   const banner = document.getElementById('verdictBanner');
@@ -1150,16 +1150,19 @@ function updateCompsResults(){
     const meta = document.querySelector(`[data-comp-meta="${i}"]`);
     if (!meta) return;
     if (!row.include) { meta.textContent = 'Excluded from ARV.'; return; }
+    const problem = row.isSubject ? 'Not counted: this is the house you are buying.' : row.duplicate ? 'Not counted: same sale as another comp.' : row.future ? 'Not counted: the sold date is in the future.' : '';
+    if (problem) { meta.textContent = problem; return; }
     const bits = [
       row.source,
       row.soldDate ? 'Sold ' + fmtDate(row.soldDate) : 'Sold date needed',
       row.adjustedValue ? money(row.adjustedValue) + ' at subject size' : 'Needs sold price and sq ft',
-      row.stale ? 'Older than 180 days' : null
+      row.stale ? 'Older than 180 days' : null,
+      row.sizeOff ? 'More than 30% different in size' : null
     ].filter(Boolean);
     meta.innerHTML = `<span class="sold-comp-adjusted">${escapeHtml(bits.join(' · '))}</span>`;
   });
   const maxOffer = document.getElementById('compsMaxOffer');
-  if (compsDeal.listingStatus === 'offmarket' && call.mao) {
+  if (compsDeal.listingStatus === 'offmarket' && call.mao > 0) {
     maxOffer.hidden = false;
     maxOffer.textContent = 'Max Offer ' + money(call.mao);
     set('compsProfitLabel', result.asking ? 'The projected upside' : 'Maximum Offer');
@@ -1171,7 +1174,7 @@ function updateCompsResults(){
     set('projectedProfit', money(result.profits.mid));
     set('compsProfitRange', money(result.profits.low) + ' – ' + money(result.profits.high));
     set('profitTarget', 'Conservative ' + money(result.profits.conservative) + ' · mid ' + money(result.profits.mid) + ' · optimistic ' + money(result.profits.optimistic));
-  } else if (call.mao && compsDeal.listingStatus === 'offmarket' && !result.asking) {
+  } else if (call.mao > 0 && compsDeal.listingStatus === 'offmarket' && !result.asking) {
     set('projectedProfit', money(call.mao));
     set('compsProfitRange', '—');
     set('profitTarget', 'Maximum Offer at the low ARV and high Hipshot, using your profit target.');

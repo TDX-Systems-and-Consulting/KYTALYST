@@ -31,10 +31,10 @@
     d.innerHTML = `
       <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
         <button type="button" class="auth-close" aria-label="Close" onclick="KytAuthUI.close()">×</button>
-        <div class="eyebrow">KYTALYST account</div>
+        <div class="eyebrow">Hipshot Pro account</div>
         <h2 id="authTitle">Sign in</h2>
         <p class="budget-note" id="authLead">Sign in to scan properties and keep your deals on every device.</p>
-        <p class="budget-note" id="authInviteNote" ${signupOpen() ? 'hidden' : ''}>KYTALYST is invite-only right now.</p>
+        <p class="budget-note" id="authInviteNote" ${signupOpen() ? 'hidden' : ''}>Hipshot Pro is invite-only right now.</p>
         <button type="button" class="auth-google" id="authGoogleBtn" onclick="KytAuthUI.google()">Continue with Google</button>
         <div class="auth-divider"><span>or</span></div>
         <form id="authForm" onsubmit="event.preventDefault();KytAuthUI.submit()">

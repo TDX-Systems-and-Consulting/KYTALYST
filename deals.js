@@ -78,7 +78,7 @@ async function loadDeals(){
   account = acc;
   const status = document.getElementById('dealsStatus');
   if (!acc.enabled) {
-    status.textContent = acc.failed ? 'Sign-in is unavailable right now, so saved deals cannot load.' : 'My deals turns on once KYTALYST sign-in is set up.';
+    status.textContent = acc.failed ? 'Sign-in is unavailable right now, so saved deals cannot load.' : 'My deals turns on once Hipshot Pro sign-in is set up.';
     return;
   }
   acc.onChange(user => {

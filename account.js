@@ -26,7 +26,7 @@ const AUTH_MESSAGES = {
   'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
   'auth/network-request-failed': 'Network problem. Check your connection and try again.',
   'auth/unauthorized-domain': 'This web address is not approved for sign-in yet.',
-  'auth/admin-restricted-operation': 'KYTALYST is invite-only right now.'
+  'auth/admin-restricted-operation': 'Hipshot Pro is invite-only right now.'
 };
 export function friendlyError(err) {
   return AUTH_MESSAGES[err && err.code] || (err && err.message) || 'Something went wrong. Try again.';

@@ -1,6 +1,6 @@
 /*
  * User-entered sold comps for $0/month analysis.
- * Reuses DealModel / BuyBox / RehabBudget. Does not change those formulas.
+ * Reuses DealModel / RehabBudget. No personal buy-box limits apply here. Does not change those formulas.
  *
  * Size adjustment (same rule as listing comps):
  *   adjusted = round(soldPrice / compSqFt × subjectSqFt)
@@ -17,12 +17,11 @@
   const STALE_DAYS = 180;
   const WIDE_SPREAD = 0.2;
   const MIN_COMPS = 3;
+  const SIZE_LIMIT = 0.3; // a comp more than 30% bigger or smaller can't support a firm verdict
   const SOURCES = ['Agent / MLS', 'Zillow / Redfin', 'Other'];
 
   const Model = (typeof module === 'object' && module.exports) ? require('./deal-model.js')
     : (typeof globalThis !== 'undefined' ? globalThis.DealModel : undefined);
-  const Box = (typeof module === 'object' && module.exports) ? require('./buy-box.js')
-    : (typeof globalThis !== 'undefined' ? globalThis.BuyBox : undefined);
   const Budget = (typeof module === 'object' && module.exports) ? require('./rehab-budget.js')
     : (typeof globalThis !== 'undefined' ? globalThis.RehabBudget : undefined);
 
@@ -84,8 +83,12 @@
     const soldDate = src.soldDate || src.date || '';
     const age = daysOld(soldDate, now);
     const adjusted = include ? adjustComp(soldPrice, sqft, subjectSqFt) : null;
-    const valid = !!(include && soldPrice && sqft && parseDay(soldDate) && adjusted);
+    const future = age !== null && age < 0;
+    const subject = positive(subjectSqFt);
+    const sizeOff = !!(sqft && subject && Math.abs(sqft - subject) / subject > SIZE_LIMIT);
+    const valid = !!(include && soldPrice && sqft && parseDay(soldDate) && adjusted && !future);
     return {
+      future, sizeOff, duplicate: false, isSubject: false,
       address: String(src.address || src.addr || '').trim(),
       soldPrice, sqft, soldDate: parseDay(soldDate) ? String(soldDate).slice(0, 10) : '',
       source: String(src.source || 'Other').trim() || 'Other',
@@ -113,10 +116,25 @@
       label: 'Hipshot ballpark estimate — not a bid' };
   }
 
+  const placeKey = a => String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /** One house counts once, and the house being bought can't be its own comp. */
+  function dropRepeats(rows, subjectAddress) {
+    const places = new Set(), sales = new Set(), own = placeKey(subjectAddress);
+    rows.forEach(c => {
+      if (!c.valid) return;
+      const place = placeKey(c.address), sale = [c.soldPrice, c.sqft, c.soldDate].join('|');
+      if (place && own && place === own) { c.isSubject = true; c.valid = false; return; }
+      if ((place && places.has(place)) || sales.has(sale)) { c.duplicate = true; c.valid = false; return; }
+      if (place) places.add(place);
+      sales.add(sale);
+    });
+    return rows;
+  }
+
   function grade(valid, subjectSqFt) {
     const reasons = [];
     if (!positive(subjectSqFt)) {
-      reasons.push('Enter the subject living square footage. KYTALYST never assumes a size.');
+      reasons.push('Enter the subject living square footage. Hipshot Pro never assumes a size.');
       return { strength: 'thin', hold: true, label: 'Thin — add subject sq ft', reasons };
     }
     if (valid.length < MIN_COMPS) {
@@ -135,11 +153,16 @@
     if (spread > WIDE_SPREAD) {
       reasons.push(`The included comps disagree by ${Math.round(spread * 100)}%.`);
     }
+    const sizeOff = valid.filter(c => c.sizeOff);
+    if (sizeOff.length) reasons.push(`${sizeOff.length} included ${sizeOff.length === 1 ? 'comp is' : 'comps are'} more than 30% bigger or smaller than this house.`);
     if (stale.length || missingDate.length) {
       return { strength: 'stale', hold: true, label: 'Stale — use sold comps from the last 180 days', reasons, spread };
     }
     if (spread > WIDE_SPREAD) {
       return { strength: 'wide', hold: true, label: 'Wide — comps spread too far apart', reasons, spread };
+    }
+    if (sizeOff.length) {
+      return { strength: 'size', hold: true, label: 'Size mismatch — use homes closer in size', reasons, spread };
     }
     reasons.push('Three or more recent sold comps, size-adjusted to the subject.');
     return { strength: 'strong', hold: false, label: 'Strong — 3+ recent sold comps', reasons, spread };
@@ -147,7 +170,7 @@
 
   function analyze(subject, comps, now) {
     const subjectSqFt = positive(subject && (subject.sqft ?? subject.squareFootage ?? subject.livingSqFt));
-    const rows = (comps || []).map(c => normalizeComp(c, subjectSqFt, now));
+    const rows = dropRepeats((comps || []).map(c => normalizeComp(c, subjectSqFt, now)), subject && subject.address);
     const valid = rows.filter(c => c.valid);
     const adjusted = valid.map(c => c.adjustedValue);
     const strength = grade(valid, subjectSqFt);
@@ -193,8 +216,6 @@
     const asking = positive(deal.askingPrice);
     const rehab = deal.rehab;
     const assumptions = deal.assumptions;
-    const maxRehab = (Box && Box.defaults && Box.defaults.maxRehab) || 100000;
-    const maxPrice = (Box && Box.defaults && Box.defaults.maxPrice) || 200000;
 
     if (!analysis.subjectSqFt) {
       return { code: 'pending', label: 'NOT ENOUGH COMPS YET', isDeal: false, hold: true,
@@ -204,10 +225,6 @@
       return { code: 'pending', label: 'HIPSHOT NEEDED', isDeal: false, hold: true,
         next: 'Enter a Hipshot rehab range (low–high) or a single Hipshot amount. Hipshot is a ballpark estimate, not a bid.' };
     }
-    if (rehab.high > maxRehab) {
-      return { code: 'nodeal', label: 'REHAB OVER CAP', isDeal: false, hold: false,
-        next: 'The high Hipshot is more than your buy box allows.' };
-    }
     if (!analysis.arv) {
       return { code: 'pending', label: 'NOT ENOUGH COMPS YET', isDeal: false, hold: true,
         next: analysis.strengthLabel + '. Add sold price, sq ft and sold date for each included comp.' };
@@ -215,37 +232,31 @@
 
     const maoConservative = figures(asking || 1, analysis.arv.low, rehab.high, assumptions).mao;
     const maoMid = figures(asking || 1, analysis.arv.mid, rehab.mid, assumptions).mao;
-    const overCeiling = asking && asking > maxPrice;
-    const buyBoxNote = overCeiling ? ` Asking price is above your ${maxPrice.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })} purchase ceiling.` : '';
 
     if (analysis.holdVerdict) {
       return { code: 'pending', label: analysis.strength === 'thin' ? 'NOT ENOUGH COMPS YET' : 'TOO CLOSE TO CALL',
         isDeal: false, hold: true, mao: maoConservative, maoMid,
-        next: analysis.strengthReasons.join(' ') + ' The firm Deal verdict is on hold.' + buyBoxNote };
+        next: analysis.strengthReasons.join(' ') + ' The firm Deal verdict is on hold.' };
     }
 
     if (!asking) {
       if (listed) {
         return { code: 'pending', label: 'ENTER ASKING PRICE', isDeal: false, hold: true, mao: maoConservative, maoMid,
-          next: 'Listed properties need an asking price. Max Offer still uses the conservative ARV and high Hipshot.' + buyBoxNote };
+          next: 'Listed properties need an asking price. Max Offer still uses the conservative ARV and high Hipshot.' };
       }
       return { code: 'pending', label: 'MAX OFFER', isDeal: false, hold: false, mao: maoConservative, maoMid, offmarket: true,
-        next: 'Off-market: this Maximum Offer is the purchase price that still hits your profit target at the low ARV and high Hipshot.' + buyBoxNote };
+        next: 'Off-market: this Maximum Offer is the purchase price that still hits your profit target at the low ARV and high Hipshot.' };
     }
 
     const conservativeDeal = meetsTarget(asking, analysis.arv.low, rehab.high, assumptions);
     const optimisticDeal = meetsTarget(asking, analysis.arv.high, rehab.low, assumptions);
     if (!optimisticDeal) {
       return { code: 'nodeal', label: 'NO DEAL', isDeal: false, hold: false, mao: maoConservative, maoMid,
-        next: 'It misses your target even at the high ARV and low Hipshot.' + buyBoxNote };
+        next: 'It misses your target even at the high ARV and low Hipshot.' };
     }
     if (!conservativeDeal) {
       return { code: 'pending', label: 'TOO CLOSE TO CALL', isDeal: false, hold: false, mao: maoConservative, maoMid,
-        next: 'It works at the high ARV and low Hipshot, but not at the conservative low ARV and high Hipshot.' + buyBoxNote };
-    }
-    if (overCeiling) {
-      return { code: 'pending', label: 'TOO CLOSE TO CALL', isDeal: false, hold: false, mao: maoConservative, maoMid,
-        next: 'The numbers hit your profit target, but the asking price is above your buy-box purchase ceiling.' };
+        next: 'It works at the high ARV and low Hipshot, but not at the conservative low ARV and high Hipshot.' };
     }
     return { code: 'deal', label: 'DEAL', isDeal: true, hold: false, mao: maoConservative, maoMid,
       next: listed
